@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import Hls from 'hls.js'
 import AuthPage from './AuthPage.jsx'
 import { getSupabaseClient, isSupabaseConfigured, loadProfile, profileToAccount } from './lib/supabase.js'
 import {
@@ -6,7 +7,7 @@ import {
   Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3,
   Copy, Download, FileText, Flame, GraduationCap, Headphones, Heart, Home, Info,
   LogOut, Menu, MessageCircle, Mic, MicOff, MoreHorizontal, Paperclip, Pin,
-  Play, Plus, Radio, Search, Send, Settings, Share2, ShieldCheck, Smile, Sparkles,
+  Pause, Play, Plus, Radio, Search, Send, Settings, Share2, ShieldCheck, Smile, Sparkles,
   SquarePen, ThumbsUp, Users, Video, VideoOff, Volume2, Wallet, Waves, X,
 } from 'lucide-react'
 
@@ -214,38 +215,186 @@ function LiveClassroom({ role, setModal, setActive }) {
   const [reactionCounts, setReactionCounts] = useState({})
   const [activeTab, setActiveTab] = useState('Questions')
   const [raised, setRaised] = useState(false)
+  const [liveMessages, setLiveMessages] = useState([
+    { id: 1, name: 'Amina Bello', time: '10:48', text: 'This example finally made recursion click! 🙌' },
+    { id: 2, name: 'David Okafor', time: '10:49', text: 'Same here. Thank you, ma!' },
+    { id: 3, name: 'Favour Okon', time: '10:50', text: 'Will the slides be available after class?' },
+  ])
+  const [playing, setPlaying] = useState(false)
+  const [muted, setMuted] = useState(true)
+  const [streamError, setStreamError] = useState('')
+  const [viewerCount, setViewerCount] = useState(248)
+  const videoRef = useRef(null)
+  const playerRef = useRef(null)
+  const realtimeRef = useRef(null)
+  const streamUrl = import.meta.env.VITE_HLS_STREAM_URL
   const canModerate = role !== 'Student'
   const sortedQuestions = useMemo(() => [...questions].sort((a, b) => Number(a.answered) - Number(b.answered) || b.votes - a.votes), [questions])
+
+  useEffect(() => {
+    if (!streamUrl || !videoRef.current) return
+    const video = videoRef.current
+    let hls
+    setStreamError('')
+    if (Hls.isSupported()) {
+      hls = new Hls({ enableWorker: true, lowLatencyMode: true })
+      hls.on(Hls.Events.ERROR, (_, data) => {
+        if (!data.fatal) return
+        console.error('Fatal HLS playback error', data.type, data.details)
+        setPlaying(false)
+        setStreamError(`The live stream could not be played (${data.details}).`)
+      })
+      hls.loadSource(streamUrl)
+      hls.attachMedia(video)
+      playerRef.current = hls
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = streamUrl
+    } else {
+      setStreamError('This browser does not support HLS playback.')
+    }
+    return () => {
+      hls?.destroy()
+      playerRef.current = null
+    }
+  }, [streamUrl, audioOnly])
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return
+    const supabase = getSupabaseClient()
+    const channel = supabase.channel('campuslive:live:csc-301', {
+      config: { presence: { key: `viewer-${Date.now()}` } },
+    })
+    realtimeRef.current = channel
+
+    channel
+      .on('presence', { event: 'sync' }, () => {
+        const state = channel.presenceState()
+        setViewerCount(Math.max(1, Object.keys(state).length))
+      })
+      .on('broadcast', { event: 'reaction' }, ({ payload }) => {
+        if (!payload?.emoji) return
+        setReactionCounts(current => ({ ...current, [payload.emoji]: (current[payload.emoji] || 0) + 1 }))
+      })
+      .on('broadcast', { event: 'question' }, ({ payload }) => {
+        if (!payload?.text) return
+        setQuestions(current => [...current, {
+          id: payload.id || Date.now(),
+          name: payload.name || 'Classmate',
+          text: payload.text,
+          votes: 1,
+          answered: false,
+        }])
+      })
+      .on('broadcast', { event: 'chat' }, ({ payload }) => {
+        if (!payload?.text) return
+        setLiveMessages(current => [...current, {
+          id: payload.id || Date.now(),
+          name: payload.name || 'Classmate',
+          time: payload.time || 'Now',
+          text: payload.text,
+        }])
+      })
+      .subscribe(async status => {
+        if (status === 'SUBSCRIBED') {
+          await channel.track({ joinedAt: new Date().toISOString() })
+        }
+      })
+
+    return () => {
+      realtimeRef.current = null
+      supabase.removeChannel(channel)
+    }
+  }, [])
+
   const sendQuestion = event => {
     event.preventDefault()
     if (!question.trim()) return
-    setQuestions(current => [{ id: Date.now(), name: 'You', text: question.trim(), votes: 1, answered: false }, ...current])
+    if (activeTab === 'Questions') {
+      const next = { id: Date.now(), name: 'You', text: question.trim(), votes: 1, answered: false }
+      setQuestions(current => [next, ...current])
+      realtimeRef.current?.send({ type: 'broadcast', event: 'question', payload: { id: next.id, name: 'You', text: next.text } })
+    } else {
+      const next = { id: Date.now(), name: 'You', time: 'Now', text: question.trim() }
+      setLiveMessages(current => [...current, next])
+      realtimeRef.current?.send({ type: 'broadcast', event: 'chat', payload: { id: next.id, name: 'You', time: next.time, text: next.text } })
+    }
     setQuestion('')
   }
   const showToast = message => { setToast(message); setTimeout(() => setToast(''), 2200) }
+  const togglePlayback = async () => {
+    const video = videoRef.current
+    if (!video) return
+    if (video.paused) {
+      try {
+        await video.play()
+        setPlaying(true)
+      } catch {
+        showToast('Tap play again or check your connection')
+      }
+    } else {
+      video.pause()
+      setPlaying(false)
+    }
+  }
+  const toggleMute = () => {
+    if (!videoRef.current) return
+    videoRef.current.muted = !videoRef.current.muted
+    setMuted(videoRef.current.muted)
+  }
+  const enterFullscreen = () => {
+    const player = videoRef.current?.closest('.video-player')
+    if (player?.requestFullscreen) player.requestFullscreen()
+  }
+  const react = emoji => {
+    setReactionCounts(current => ({ ...current, [emoji]: (current[emoji] || 0) + 1 }))
+    realtimeRef.current?.send({ type: 'broadcast', event: 'reaction', payload: { emoji } })
+  }
   return <div className="page-content live-page">
     <div className="page-title-row"><div><button className="back-link" onClick={() => setActive('overview')}><ArrowLeft size={15} /> Back to overview</button><h1>Live classroom <span className="live-tag"><i /> LIVE</span></h1><p>Learn together, wherever you are.</p></div><button className="icon-button share-button" title="Share class" onClick={() => showToast('Class link copied to clipboard')}><Share2 size={17} /></button></div>
     <div className="theater-layout">
       <div className="theater-main">
         <section className={`video-player ${audioOnly ? 'audio-player' : ''}`}>
-          {audioOnly ? <AudioVisualizer /> : <div className="video-scene">
-            <div className="scene-top"><span className="player-live"><i /> LIVE</span><span className="viewer-count"><Users size={14} /> 248 watching</span></div>
+          {audioOnly ? <AudioVisualizer /> : streamUrl ? <div className="hls-stream">
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted={muted}
+              onPlay={() => setPlaying(true)}
+              onPause={() => setPlaying(false)}
+              onError={() => {
+                setPlaying(false)
+                setStreamError('The live stream could not be loaded. Check the playlist URL and stream availability.')
+              }}
+              aria-label="Live class HLS stream"
+            />
+            {streamError && <p className="hls-error" role="alert">{streamError}</p>}
+            <div className="scene-top"><span className="player-live"><i /> LIVE</span><span className="viewer-count"><Users size={14} /> {viewerCount} watching</span></div>
+            <div className="floating-reactions">{['👏', '🔥', '💡', '❓'].map(emoji => <button key={emoji} aria-label={`React ${emoji}`} onClick={() => react(emoji)}>{emoji}{reactionCounts[emoji] > 0 && <small>{reactionCounts[emoji]}</small>}</button>)}</div>
+            <div className="hls-controls">
+              <button title={playing ? 'Pause' : 'Play'} onClick={togglePlayback}>{playing ? <Pause size={17} /> : <Play size={17} />}</button>
+              <button title={muted ? 'Unmute' : 'Mute'} onClick={toggleMute}><Volume2 size={17} /></button>
+              <span>LIVE</span>
+              <button title="Fullscreen" onClick={enterFullscreen}><span className="fullscreen-icon" /></button>
+            </div>
+          </div> : <div className="video-scene">
+            <div className="scene-top"><span className="player-live"><i /> LIVE</span><span className="viewer-count"><Users size={14} /> {viewerCount} watching</span></div>
             <div className="lecture-caption"><span className="lecture-avatar">KA</span><span><b>Dr. Kemi Adebayo</b><small>CSC 301 · Data Structures & Algorithms</small></span></div>
             <div className="whiteboard"><span className="whiteboard-kicker">TODAY’S TOPIC</span><b>Binary Trees<br />& Traversal</b><span className="whiteboard-equation">O(n) <i>·</i> In-order <i>·</i> Pre-order</span><div className="tree-diagram"><span className="tree-node root-node">8</span><span className="tree-node left-node">3</span><span className="tree-node right-node">10</span><span className="tree-node child-node">1</span></div></div>
-            <div className="floating-reactions">{['👏', '🔥', '💡', '❓'].map(emoji => <button key={emoji} aria-label={`React ${emoji}`} onClick={() => setReactionCounts(current => ({ ...current, [emoji]: (current[emoji] || 0) + 1 }))}>{emoji}{reactionCounts[emoji] > 0 && <small>{reactionCounts[emoji]}</small>}</button>)}</div>
-            <div className="scene-controls"><span className="scene-time">LIVE · 32:18</span><span className="scene-quality">HD</span><button title="Volume" onClick={() => showToast('Volume controls ready')}><Volume2 size={17} /></button><button title="Fullscreen" onClick={() => showToast('Theater mode enabled')}><span className="fullscreen-icon" /></button></div>
+            <div className="floating-reactions">{['👏', '🔥', '💡', '❓'].map(emoji => <button key={emoji} aria-label={`React ${emoji}`} onClick={() => react(emoji)}>{emoji}{reactionCounts[emoji] > 0 && <small>{reactionCounts[emoji]}</small>}</button>)}</div>
+            <div className="scene-controls"><span className="scene-time">LIVE · 32:18</span><span className="scene-quality">HD</span><button title="Volume" onClick={() => showToast('Configure VITE_HLS_STREAM_URL to enable the live stream')}><Volume2 size={17} /></button><button title="Fullscreen" onClick={() => showToast('Configure VITE_HLS_STREAM_URL to enable the live stream')}><span className="fullscreen-icon" /></button></div>
           </div>}
         </section>
-        <div className="player-details"><div><div className="course-label">CSC 301 <span>·</span> COMPUTER SCIENCE</div><h2>Data Structures & Algorithms</h2><div className="lecturer-detail"><Avatar initials="KA" tone="violet" size="xs" /><span>Dr. Kemi Adebayo <small>· Senior Lecturer</small></span><span className="detail-separator" /><span><Users size={14} /> 248 students</span></div></div><label className="audio-toggle"><span className="audio-toggle-icon"><Headphones size={17} /></span><span><b>Audio-only</b><small>Save your data</small></span><input type="checkbox" checked={audioOnly} onChange={event => setAudioOnly(event.target.checked)} /><i className="toggle-track" /></label></div>
+        <div className="player-details"><div><div className="course-label">CSC 301 <span>·</span> COMPUTER SCIENCE</div><h2>Data Structures & Algorithms</h2><div className="lecturer-detail"><Avatar initials="KA" tone="violet" size="xs" /><span>Dr. Kemi Adebayo <small>· Senior Lecturer</small></span><span className="detail-separator" /><span><Users size={14} /> {viewerCount} students</span></div></div><label className="audio-toggle"><span className="audio-toggle-icon"><Headphones size={17} /></span><span><b>Audio-only</b><small>Save your data</small></span><input type="checkbox" checked={audioOnly} onChange={event => setAudioOnly(event.target.checked)} /><i className="toggle-track" /></label></div>
         <section className="panel moments-panel"><div className="panel-heading"><div><h2><span className="moment-icon"><Sparkles size={15} /></span> Key moments</h2><p>Jump straight to the good bits</p></div><span className="moment-live"><i /> UPDATING LIVE</span></div><div className="moment-list"><button onClick={() => showToast('Jumped to 14:20 — Exam hint')}><span className="moment-time">14:20</span><span><b>Exam hint: Big O notation</b><small>Dr. Adebayo shared a tip for your upcoming test</small></span><Play size={15} /></button><button onClick={() => showToast('Jumped to 22:45 — Tree traversal')}><span className="moment-time">22:45</span><span><b>In-order tree traversal</b><small>Working through a practical example</small></span><Play size={15} /></button></div></section>
       </div>
       <aside className="panel qa-panel">
-        <div className="qa-header"><div><h2>Classroom chat</h2><p><span className="qa-online" /> 248 classmates here</p></div><button className="icon-button" title="More options"><MoreHorizontal size={19} /></button></div>
+        <div className="qa-header"><div><h2>Classroom chat</h2><p><span className="qa-online" /> {viewerCount} classmates here</p></div><button className="icon-button" title="More options"><MoreHorizontal size={19} /></button></div>
         <div className="qa-tabs">{['Questions', 'Chat'].map(tab => <button key={tab} className={activeTab === tab ? 'qa-tab-active' : ''} onClick={() => setActiveTab(tab)}>{tab}{tab === 'Questions' && <span>8</span>}</button>)}</div>
         {activeTab === 'Questions' ? <>
           <p className="qa-hint">Upvote questions you’d like answered. The lecturer sees the top ones first.</p>
           <div className="question-list">{sortedQuestions.map(item => <article className={`question-card ${item.answered ? 'question-answered' : ''}`} key={item.id}><div className="question-top"><Avatar initials={item.name === 'You' ? 'TO' : item.name.split(' ').map(part => part[0]).join('')} tone={item.name === 'You' ? 'green' : 'lilac'} size="xs" /><b>{item.name}</b>{item.answered && <span className="answered-label"><Check size={11} /> Answered</span>}</div><p>{item.text}</p><div className="question-actions"><button disabled={item.answered} onClick={() => setQuestions(current => current.map(q => q.id === item.id ? { ...q, votes: q.votes + 1 } : q))}><ThumbsUp size={13} /> {item.votes} upvotes</button>{canModerate && !item.answered && <button className="answer-button" onClick={() => setQuestions(current => current.map(q => q.id === item.id ? { ...q, answered: true } : q))}><Check size={13} /> Answer</button>}</div></article>)}</div>
-        </> : <div className="class-chat"><div className="chat-message"><b>Amina B. <small>10:48</small></b><p>This example finally made recursion click! 🙌</p></div><div className="chat-message"><b>David O. <small>10:49</small></b><p>Same here. Thank you, ma!</p></div><div className="chat-message"><b>Favour O. <small>10:50</small></b><p>Will the slides be available after class?</p></div></div>}
+        </> : <div className="class-chat">{liveMessages.map(message => <div className="chat-message" key={message.id}><b>{message.name} <small>{message.time}</small></b><p>{message.text}</p></div>)}</div>}
         <form className="question-form" onSubmit={sendQuestion}><input aria-label="Ask a question" value={question} onChange={event => setQuestion(event.target.value)} placeholder={activeTab === 'Questions' ? 'Ask the lecturer a question…' : 'Send a message…'} /><button type="submit" aria-label="Send"><Send size={16} /></button></form>
         <div className="raise-hand-wrap"><button className={`raise-hand ${raised ? 'hand-raised' : ''}`} onClick={() => { setRaised(!raised); showToast(raised ? 'Hand lowered' : 'You raised your hand') }}><span>✋</span>{raised ? 'Lower hand' : 'Raise your hand'}</button><span>Make your voice heard</span></div>
         {toast && <div className="toast"><Check size={14} />{toast}</div>}

@@ -194,6 +194,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .theater-layout { display: grid; grid-template-columns: minmax(0,1fr) 336px; align-items: start; gap: 17px; }
 .theater-main { min-width: 0; }
 .video-player { position: relative; overflow: hidden; aspect-ratio: 16/8.5; min-height: 300px; border-radius: 11px; background: #0b1020; box-shadow: 0 5px 20px #11172c25; }
+.hls-stream { position: absolute; inset: 0; background: #090d18; }
+.hls-stream video { width: 100%; height: 100%; display: block; object-fit: contain; background: #090d18; }
+.hls-error { position: absolute; top: 50%; left: 50%; max-width: 80%; padding: 10px 14px; color: white; border: 1px solid #ffffff35; border-radius: 7px; background: #090d18d9; font-size: 12px; text-align: center; transform: translate(-50%,-50%); }
+.hls-controls { position: absolute; z-index: 3; right: 14px; bottom: 12px; left: 14px; display: flex; align-items: center; gap: 8px; }
+.hls-controls button { width: 31px; height: 31px; display: grid; place-items: center; padding: 0; color: white; border: 1px solid #ffffff40; border-radius: 50%; background: #090d1888; }
+.hls-controls button:last-child { margin-left: auto; }
+.hls-controls span { margin-right: auto; color: white; border-radius: 4px; background: #ef3f55; padding: 3px 6px; font-size: 8px; font-weight: 800; }
 .video-scene { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(ellipse at 68% 42%,#46466c 0,#23243d 24%,#171a2c 61%,#111522 100%); }
 .video-scene::before { position: absolute; inset: 0; background: linear-gradient(0deg,#080b16c9 0%,transparent 34%,#0b102047 100%); content: ""; }
 .scene-top { position: absolute; z-index: 1; top: 17px; right: 17px; left: 17px; display: flex; justify-content: space-between; }
@@ -213,7 +220,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .tree-diagram::before { left: 17px; transform: rotate(35deg); }.tree-diagram::after { left: 45px; transform: rotate(-35deg); }
 .tree-node { position: absolute; z-index: 1; width: 20px; height: 20px; display: grid; place-items: center; color: #444577; border: 1px solid #7778a2; border-radius: 50%; background: #f9f8f2; font-size: 8px; }
 .root-node { top: 3px; left: 35px; }.left-node { top: 39px; left: 5px; }.right-node { top: 39px; left: 66px; }.child-node { top: 58px; left: 19px; transform: scale(.8); }
-.floating-reactions { position: absolute; right: 8%; bottom: 24%; display: flex; gap: 7px; animation: float 2.8s ease-in-out infinite; }
+.floating-reactions { position: absolute; right: 8%; bottom: 24%; display: flex; gap: 7px; }
 .floating-reactions span, .floating-reactions button { position: relative; display: grid; place-items: center; width: 31px; height: 31px; padding: 0; border: 1px solid #ffffff32; border-radius: 50%; background: #ffffff24; font-size: 16px; }
 .floating-reactions button:hover { background: #ffffff48; transform: scale(1.08); }
 .floating-reactions button small { position: absolute; top: -5px; right: -5px; min-width: 13px; padding: 1px 3px; color: white; border-radius: 8px; background: #5148df; font-size: 7px; }
