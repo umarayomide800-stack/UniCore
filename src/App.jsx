@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import AuthPage from './AuthPage.jsx'
+import { getSupabaseClient, isSupabaseConfigured, loadProfile, profileToAccount } from './lib/supabase.js'
 import {
   Activity, ArrowDownToLine, ArrowLeft, ArrowRight, Bell, Bookmark, CalendarDays,
   Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3,
@@ -90,7 +91,7 @@ function Sidebar({ active, setActive, role, mobileOpen, setMobileOpen, onSignOut
   </>
 }
 
-function Topbar({ role, setRole, user, setMobileOpen, setActive, onSignOut }) {
+function Topbar({ role, setRole, user, demoMode, setMobileOpen, setActive, onSignOut }) {
   const [roleMenu, setRoleMenu] = useState(false)
   const [profileMenu, setProfileMenu] = useState(false)
   const [noticeOpen, setNoticeOpen] = useState(false)
@@ -98,10 +99,10 @@ function Topbar({ role, setRole, user, setMobileOpen, setActive, onSignOut }) {
     <button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={21} /></button>
     <div className="breadcrumb"><span>LAUTECH</span><ChevronRight size={14} /><b>{role === 'Lecturer' ? 'Staff portal' : 'Student portal'}</b></div>
     <div className="topbar-right">
-      <div className="role-picker-wrap">
+      {demoMode && <div className="role-picker-wrap">
         <button className="role-picker" onClick={() => setRoleMenu(!roleMenu)}><span className="role-indicator" />Preview as <b>{role}</b><ChevronDown size={14} /></button>
         {roleMenu && <div className="dropdown-menu role-dropdown">{roles.map(option => <button key={option} onClick={() => { setRole(option); setRoleMenu(false) }}><span>{option}</span>{role === option && <Check size={15} />}</button>)}</div>}
-      </div>
+      </div>}
       <div className="notice-wrap">
         <button className="icon-button notification-button" aria-label="Notifications" onClick={() => setNoticeOpen(!noticeOpen)}><Bell size={18} /><i /></button>
         {noticeOpen && <div className="dropdown-menu notification-pop"><b>You’re all caught up</b><p>We’ll let you know when something new happens.</p></div>}
@@ -139,6 +140,7 @@ function AttendanceAnalytics() {
 function Overview({ user, setActive, role }) {
   return <div className="page-content">
     <Welcome user={user} setActive={setActive} />
+    {user.accountStatus === 'pending' && <div className="lecturer-hint"><ShieldCheck size={17} /> Your {user.requestedRole} access request is pending admin approval. You have Student access until it is approved.</div>}
     <div className="stats-grid">
       <div className="stat-card"><span className="stat-icon stat-indigo"><CalendarDays size={18} /></span><span className="stat-label">Classes this week</span><b className="stat-number">8 <small>classes</small></b><span className="stat-note"><span className="note-green">+2</span> from last week</span><span className="stat-spark spark-indigo">⌁⌁⌁</span></div>
       <div className="stat-card"><span className="stat-icon stat-green"><Clock3 size={18} /></span><span className="stat-label">Learning hours</span><b className="stat-number">12.5 <small>hrs</small></b><span className="stat-note">You’re on a <b>4-day streak</b> 🔥</span><span className="stat-spark spark-green">⌁⌁⌁</span></div>
@@ -327,13 +329,13 @@ function WalletPage({ setModal }) {
 }
 function CheckCircleIcon() { return <Check size={12} /> }
 
-function ProfilePage({ role, setRole }) {
-  const user = roleDetails[role]
+function ProfilePage({ role, setRole, user, demoMode }) {
+  const profile = user || roleDetails[role]
   const [saved, setSaved] = useState(false)
   return <div className="page-content"><div className="page-title-row"><div><p className="eyebrow">MAKE CAMPUSLIVE YOURS</p><h1>Profile & settings</h1><p>Manage your campus identity and preferences.</p></div><Button variant="secondary" onClick={() => setSaved(true)}>{saved ? <><Check size={15} /> Saved</> : <><CheckCheck size={15} /> Save changes</>}</Button></div>
-    <div className="profile-layout"><div className="profile-main"><section className="panel identity-card"><div className="identity-banner"><span className="identity-pattern">✳</span><Avatar initials={user.initials} tone={role === 'Lecturer' ? 'violet' : role === 'Course Rep' ? 'amber' : 'lilac'} size="xl" /></div><div className="identity-info"><div><h2>{user.name}</h2><p>{user.title}</p></div><span className="verified-profile"><ShieldCheck size={14} /> Verified {role === 'Lecturer' ? 'lecturer' : role === 'Course Rep' ? 'course rep' : 'student'}</span></div><div className="identity-fields"><div><span>{role === 'Lecturer' ? 'STAFF ID' : 'MATRIC NUMBER'}</span><b>{user.id}</b></div><div><span>DEPARTMENT</span><b>Computer Science</b></div><div><span>FACULTY</span><b>Computing & Informatics</b></div><div><span>LEVEL</span><b>{role === 'Lecturer' ? 'Academic staff' : '300 Level'}</b></div><div><span>SUBSCRIPTION</span><b className="profile-subscription"><i /> CampusLive Plus · Active</b></div><div><span>CAMPUS</span><b>LAUTECH, Ogbomoso</b></div></div></section>
+    <div className="profile-layout"><div className="profile-main"><section className="panel identity-card"><div className="identity-banner"><span className="identity-pattern">✳</span><Avatar initials={profile.initials} tone={role === 'Lecturer' ? 'violet' : role === 'Course Rep' ? 'amber' : 'lilac'} size="xl" /></div><div className="identity-info"><div><h2>{profile.name}</h2><p>{profile.title}</p></div><span className="verified-profile"><ShieldCheck size={14} /> Verified {role === 'Lecturer' ? 'lecturer' : role === 'Course Rep' ? 'course rep' : 'student'}</span></div><div className="identity-fields"><div><span>{role === 'Lecturer' ? 'STAFF ID' : 'MATRIC NUMBER'}</span><b>{profile.id || '—'}</b></div><div><span>DEPARTMENT</span><b>{profile.department || '—'}</b></div><div><span>FACULTY</span><b>{profile.faculty || '—'}</b></div><div><span>LEVEL</span><b>{profile.level || (role === 'Lecturer' ? 'Academic staff' : '—')}</b></div><div><span>SUBSCRIPTION</span><b className="profile-subscription"><i /> CampusLive Plus · Active</b></div><div><span>CAMPUS</span><b>LAUTECH, Ogbomoso</b></div></div></section>
       <section className="panel academic-badges"><div className="panel-heading"><div><h2>Academic badges</h2><p>A little recognition for showing up.</p></div><span className="badge-count">3 EARNED</span></div><div className="badge-grid"><div><span className="badge-medal medal-blue"><GraduationCap size={21} /></span><b>Early Bird</b><small>Joined 5 live lectures</small></div><div><span className="badge-medal medal-gold"><Flame size={21} /></span><b>On a Roll</b><small>4-day learning streak</small></div><div><span className="badge-medal medal-green"><Users size={21} /></span><b>Campus Connector</b><small>Referred 2 friends</small></div><div className="badge-locked"><span className="badge-medal medal-locked"><Sparkles size={21} /></span><b>Top Contributor</b><small>Ask 10 great questions</small></div></div></section>
-    </div><aside className="profile-aside"><section className="panel settings-card"><h3>Account settings</h3><button><span><Bell size={16} /><b>Notifications</b></span><span className="setting-enabled">On <ChevronRight size={14} /></span></button><button><span><ShieldCheck size={16} /><b>Privacy & security</b></span><ChevronRight size={14} /></button><button><span><Wallet size={16} /><b>Billing & subscription</b></span><ChevronRight size={14} /></button><button><span><CircleHelp size={16} /><b>Help & support</b></span><ChevronRight size={14} /></button></section><section className="panel role-preview-card"><span className="role-preview-icon"><Activity size={17} /></span><h3>Role preview</h3><p>Explore CampusLive from a different campus perspective.</p><select aria-label="Preview role" value={role} onChange={event => setRole(event.target.value)}>{roles.map(item => <option key={item}>{item}</option>)}</select><small>Changes are only applied in this preview.</small></section></aside></div>
+    </div><aside className="profile-aside"><section className="panel settings-card"><h3>Account settings</h3><button><span><Bell size={16} /><b>Notifications</b></span><span className="setting-enabled">On <ChevronRight size={14} /></span></button><button><span><ShieldCheck size={16} /><b>Privacy & security</b></span><ChevronRight size={14} /></button><button><span><Wallet size={16} /><b>Billing & subscription</b></span><ChevronRight size={14} /></button><button><span><CircleHelp size={16} /><b>Help & support</b></span><ChevronRight size={14} /></button></section>{demoMode && <section className="panel role-preview-card"><span className="role-preview-icon"><Activity size={17} /></span><h3>Role preview</h3><p>Explore CampusLive from a different campus perspective.</p><select aria-label="Preview role" value={role} onChange={event => setRole(event.target.value)}>{roles.map(item => <option key={item}>{item}</option>)}</select><small>Changes are only applied in this preview.</small></section>}</aside></div>
   </div>
 }
 
@@ -435,27 +437,76 @@ function StudioModal({ close }) {
 
 export default function App() {
   const [role, setRole] = useState('Student')
+  const [currentUser, setCurrentUser] = useState(null)
+  const [demoMode, setDemoMode] = useState(false)
   const [active, setActive] = useState('overview')
   const [mobileOpen, setMobileOpen] = useState(false)
   const [modal, setModal] = useState(null)
   const [authOpen, setAuthOpen] = useState(false)
   const [authMode, setAuthMode] = useState('Sign in')
   const [hasEntered, setHasEntered] = useState(false)
-  const user = roleDetails[role]
+  const user = currentUser || roleDetails[role]
   const openAuth = mode => { setAuthMode(mode); setAuthOpen(true) }
-  const returnToLanding = () => { setHasEntered(false); setAuthOpen(false); setModal(null) }
-  const enterDashboard = account => { setRole(account?.role || 'Student'); setActive('overview'); setAuthOpen(false); setHasEntered(true) }
+  const returnToLanding = async () => {
+    if (!demoMode && currentUser && isSupabaseConfigured) {
+      try {
+        const { error } = await getSupabaseClient().auth.signOut()
+        if (error) throw error
+      } catch (error) {
+        console.error('Could not sign out from Supabase:', error)
+        return
+      }
+    }
+    setCurrentUser(null)
+    setDemoMode(false)
+    setHasEntered(false)
+    setAuthOpen(false)
+    setModal(null)
+  }
+  const enterDashboard = account => {
+    const accountData = account && !account.nativeEvent ? account : null
+    const nextRole = roles.includes(accountData?.role) ? accountData.role : 'Student'
+    const isDemo = !accountData?.profileId || accountData.demo === true
+    setRole(nextRole)
+    setDemoMode(isDemo)
+    setCurrentUser(isDemo ? null : accountData)
+    setActive('overview')
+    setAuthOpen(false)
+    setHasEntered(true)
+  }
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return undefined
+
+    let active = true
+    const restoreSession = async () => {
+      try {
+        const supabase = getSupabaseClient()
+        const { data, error } = await supabase.auth.getSession()
+        if (error) throw error
+        if (!data.session) return
+
+        const profile = await loadProfile(data.session.user.id)
+        if (active) enterDashboard(profileToAccount(profile))
+      } catch (error) {
+        console.error('Could not restore the Supabase session:', error)
+      }
+    }
+
+    void restoreSession()
+    return () => { active = false }
+  }, [])
   return <div className="app-shell">
     {hasEntered ? <>
       <Sidebar active={active} setActive={setActive} role={role} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} onSignOut={returnToLanding} />
-      <div className="app-main"><Topbar role={role} setRole={setRole} user={user} setMobileOpen={setMobileOpen} setActive={setActive} onSignOut={returnToLanding} />
+      <div className="app-main"><Topbar role={role} setRole={setRole} user={user} demoMode={demoMode} setMobileOpen={setMobileOpen} setActive={setActive} onSignOut={returnToLanding} />
         {active === 'overview' && <Overview user={user} setActive={setActive} role={role} />}
         {active === 'live' && <LiveClassroom role={role} setModal={setModal} setActive={setActive} />}
         {active === 'replays' && <ReplayHub setActive={setActive} role={role} />}
         {active === 'updates' && <UpdatesFeed role={role} setModal={setModal} />}
         {active === 'community' && <CommunityHub role={role} setModal={setModal} />}
         {active === 'wallet' && <WalletPage setModal={setModal} />}
-        {active === 'profile' && <ProfilePage role={role} setRole={setRole} />}
+        {active === 'profile' && <ProfilePage role={role} setRole={setRole} user={user} demoMode={demoMode} />}
       </div>
       {modal?.type === 'post' && <PostModal close={() => setModal(null)} onPublish={modal.onPublish} />}
       {modal?.type === 'checkout' && <CheckoutModal close={() => setModal(null)} />}
