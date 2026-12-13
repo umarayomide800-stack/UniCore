@@ -45,6 +45,32 @@ const roleDetails = {
   Lecturer: { name: 'Dr. Kemi Adebayo', title: 'Senior Lecturer · Computer Science', id: 'STAFF/CSC/042', initials: 'KA', role: 'Lecturer' },
 }
 
+function getSavedActivePage() {
+  try {
+    const savedPage = sessionStorage.getItem('campuslive-active-page')
+    return navItems.some(item => item.id === savedPage) ? savedPage : 'overview'
+  } catch {
+    return 'overview'
+  }
+}
+
+function getSavedRole() {
+  try {
+    const savedRole = sessionStorage.getItem('campuslive-demo-role')
+    return roles.includes(savedRole) ? savedRole : 'Student'
+  } catch {
+    return 'Student'
+  }
+}
+
+function hasSavedDemoSession() {
+  try {
+    return sessionStorage.getItem('campuslive-demo') === 'true'
+  } catch {
+    return false
+  }
+}
+
 function Avatar({ initials, tone = 'lilac', size = 'md', online = false }) {
   return <span className={`avatar avatar-${tone} avatar-${size}`}>{initials}{online && <i className="online-dot" />}</span>
 }
@@ -436,15 +462,16 @@ function StudioModal({ close }) {
 }
 
 export default function App() {
-  const [role, setRole] = useState('Student')
+  const [role, setRole] = useState(getSavedRole)
   const [currentUser, setCurrentUser] = useState(null)
-  const [demoMode, setDemoMode] = useState(false)
-  const [active, setActive] = useState('overview')
+  const [demoMode, setDemoMode] = useState(hasSavedDemoSession)
+  const [active, setActive] = useState(getSavedActivePage)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [modal, setModal] = useState(null)
   const [authOpen, setAuthOpen] = useState(false)
   const [authMode, setAuthMode] = useState('Sign in')
-  const [hasEntered, setHasEntered] = useState(false)
+  const [hasEntered, setHasEntered] = useState(hasSavedDemoSession)
+  const [sessionRestoring, setSessionRestoring] = useState(isSupabaseConfigured)
   const user = currentUser || roleDetails[role]
   const openAuth = mode => { setAuthMode(mode); setAuthOpen(true) }
   const returnToLanding = async () => {
@@ -460,6 +487,14 @@ export default function App() {
     setCurrentUser(null)
     setDemoMode(false)
     setHasEntered(false)
+    setActive('overview')
+    try {
+      sessionStorage.removeItem('campuslive-demo')
+      sessionStorage.removeItem('campuslive-demo-role')
+      sessionStorage.removeItem('campuslive-active-page')
+    } catch (error) {
+      console.error('Could not clear the saved dashboard state:', error)
+    }
     setAuthOpen(false)
     setModal(null)
   }
@@ -470,10 +505,38 @@ export default function App() {
     setRole(nextRole)
     setDemoMode(isDemo)
     setCurrentUser(isDemo ? null : accountData)
-    setActive('overview')
+    setActive(getSavedActivePage())
+    try {
+      if (isDemo) {
+        sessionStorage.setItem('campuslive-demo', 'true')
+        sessionStorage.setItem('campuslive-demo-role', nextRole)
+      } else {
+        sessionStorage.removeItem('campuslive-demo')
+        sessionStorage.removeItem('campuslive-demo-role')
+      }
+    } catch (error) {
+      console.error('Could not save the dashboard session:', error)
+    }
     setAuthOpen(false)
     setHasEntered(true)
   }
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('campuslive-active-page', active)
+    } catch (error) {
+      console.error('Could not save the current dashboard page:', error)
+    }
+  }, [active])
+
+  useEffect(() => {
+    if (!demoMode) return
+    try {
+      sessionStorage.setItem('campuslive-demo-role', role)
+    } catch (error) {
+      console.error('Could not save the demo role:', error)
+    }
+  }, [demoMode, role])
 
   useEffect(() => {
     if (!isSupabaseConfigured) return undefined
@@ -490,6 +553,8 @@ export default function App() {
         if (active) enterDashboard(profileToAccount(profile))
       } catch (error) {
         console.error('Could not restore the Supabase session:', error)
+      } finally {
+        if (active) setSessionRestoring(false)
       }
     }
 
@@ -497,7 +562,7 @@ export default function App() {
     return () => { active = false }
   }, [])
   return <div className="app-shell">
-    {hasEntered ? <>
+    {sessionRestoring && !hasEntered ? <div className="session-loading" role="status">Restoring your CampusLive session…</div> : hasEntered ? <>
       <Sidebar active={active} setActive={setActive} role={role} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} onSignOut={returnToLanding} />
       <div className="app-main"><Topbar role={role} setRole={setRole} user={user} demoMode={demoMode} setMobileOpen={setMobileOpen} setActive={setActive} onSignOut={returnToLanding} />
         {active === 'overview' && <Overview user={user} setActive={setActive} role={role} />}
