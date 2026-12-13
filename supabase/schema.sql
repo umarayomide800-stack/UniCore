@@ -1,14 +1,3 @@
-create table if not exists public.phone_verification_tokens (
-  token uuid primary key default gen_random_uuid(),
-  email text not null,
-  phone text not null,
-  expires_at timestamptz not null
-);
-
-alter table public.phone_verification_tokens enable row level security;
-revoke all on public.phone_verification_tokens from anon, authenticated;
-grant select, insert, delete on public.phone_verification_tokens to service_role;
-
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   first_name text not null,
