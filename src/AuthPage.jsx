@@ -1,40 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft, ArrowRight, BadgeCheck, Check, ChevronDown, Eye, EyeOff,
-  GraduationCap, Headphones, LockKeyhole, Mail, MessageCircle, Radio, ShieldCheck,
+  GraduationCap, Headphones, LockKeyhole, Mail, Radio, ShieldCheck,
   Sparkles, UserRound, Users, X,
 } from 'lucide-react'
 import { getSupabaseClient, isSupabaseConfigured, loadProfile, profileToAccount } from './lib/supabase.js'
 
-const verificationApiBase = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '')
-
 function emailRedirectUrl() {
   return new URL(import.meta.env.BASE_URL, window.location.origin).toString()
-}
-
-async function requestWhatsAppVerification(payload) {
-  let response
-  try {
-    response = await fetch(`${verificationApiBase}/api/whatsapp-verification`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
-  } catch {
-    throw new Error('Could not reach the verification service. Please try again.')
-  }
-
-  let result = {}
-  try {
-    result = await response.json()
-  } catch {
-    if (response.ok) throw new Error('The verification service returned an unexpected response.')
-  }
-
-  if (!response.ok) {
-    throw new Error(result.error || 'WhatsApp verification failed. Please try again.')
-  }
-  return result
 }
 
 const roles = [
@@ -129,7 +102,6 @@ export default function AuthPage({ initialMode = 'Sign in', onClose, onAuthentic
   const [loginVisible, setLoginVisible] = useState(false)
   const [remember, setRemember] = useState(true)
   const [demoRole, setDemoRole] = useState('Student')
-  const [otp, setOtp] = useState('')
   const [authBusy, setAuthBusy] = useState(false)
   const [forgotEmail, setForgotEmail] = useState('')
   const [resetSent, setResetSent] = useState(false)
@@ -167,7 +139,8 @@ export default function AuthPage({ initialMode = 'Sign in', onClose, onAuthentic
     if (!form.firstName.trim()) next.firstName = 'Enter your first name.'
     if (!form.surname.trim()) next.surname = 'Enter your surname.'
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) next.email = 'Enter a valid email address.'
-    if (!/^\d{10}$/.test(form.phone.replace(/\D/g, ''))) next.phone = 'Enter 10 digits without the leading 0.'
+    const phoneDigits = form.phone.replace(/\D/g, '')
+    if (phoneDigits && !/^\d{10}$/.test(phoneDigits)) next.phone = 'Enter 10 digits without the leading 0.'
     if (!form.gender) next.gender = 'Select your gender preference.'
     if (form.password.length < 8) next.password = 'Use at least 8 characters.'
     if (form.password !== form.confirmPassword) next.confirmPassword = 'Your passwords do not match.'
@@ -235,67 +208,22 @@ export default function AuthPage({ initialMode = 'Sign in', onClose, onAuthentic
     setAttempted(true)
     if (!validateAcademic()) return
     if (!isSupabaseConfigured) {
-      setErrors({ sendOtp: 'Supabase is not configured for account creation yet.' })
+      setErrors({ signup: 'Supabase is not configured for account creation yet.' })
       return
     }
     setAuthBusy(true)
     setErrors({})
     try {
-      await requestWhatsAppVerification({ action: 'send', phone: `+234${form.phone}` })
-      setOtp('')
-      setNotice('A WhatsApp verification code has been sent.')
-      setView('otp')
-      setAttempted(false)
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-    } catch (error) {
-      setErrors({ sendOtp: error instanceof Error ? error.message : 'Could not send a WhatsApp code. Please try again.' })
-    } finally {
-      setAuthBusy(false)
-    }
-  }
-  const resendOtp = async () => {
-    setAuthBusy(true)
-    setErrors({})
-    setNotice('')
-    try {
-      await requestWhatsAppVerification({ action: 'send', phone: `+234${form.phone}` })
-      setOtp('')
-      setNotice('A new WhatsApp verification code has been sent.')
-    } catch (error) {
-      setErrors({ otp: error instanceof Error ? error.message : 'Could not resend the code. Please try again.' })
-    } finally {
-      setAuthBusy(false)
-    }
-  }
-  const verifyOtp = async event => {
-    event.preventDefault()
-    if (!/^\d{6}$/.test(otp)) { setErrors({ otp: 'Enter the 6-digit verification code.' }); return }
-    if (!isSupabaseConfigured) {
-      setErrors({ otp: 'Supabase is not configured for account creation yet.' })
-      return
-    }
-    setAuthBusy(true)
-    setErrors({})
-    try {
-      const verification = await requestWhatsAppVerification({
-        action: 'verify',
-        phone: `+234${form.phone}`,
-        email: form.email.trim().toLowerCase(),
-        code: otp,
-      })
-      if (!verification.registrationToken) throw new Error('Phone verification succeeded, but Supabase could not prepare account creation.')
       const supabase = getSupabaseClient()
-
       const { data, error } = await supabase.auth.signUp({
         email: form.email.trim().toLowerCase(),
         password: form.password,
         options: {
           emailRedirectTo: emailRedirectUrl(),
           data: {
-            registration_token: verification.registrationToken,
             first_name: form.firstName.trim(),
             surname: form.surname.trim(),
-            phone: `+234${form.phone}`,
+            phone: form.phone ? `+234${form.phone}` : null,
             gender: form.gender,
             requested_role: role,
             matric: form.matric.trim().toUpperCase(),
@@ -321,10 +249,12 @@ export default function AuthPage({ initialMode = 'Sign in', onClose, onAuthentic
         throw new Error('Email confirmations are disabled. Enable them in Supabase Auth before creating accounts.')
       }
 
-      setNotice(`WhatsApp verified. Check ${form.email} for the confirmation link.`)
+      setNotice(`Check ${form.email} for the confirmation link. Your phone number, if provided, is not verified yet.`)
       setView('email-pending')
+      setAttempted(false)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (error) {
-      setErrors({ otp: error instanceof Error ? error.message : 'Could not verify the code. Please try again.' })
+      setErrors({ signup: error instanceof Error ? error.message : 'Could not create your account. Please try again.' })
     } finally {
       setAuthBusy(false)
     }
@@ -394,7 +324,7 @@ export default function AuthPage({ initialMode = 'Sign in', onClose, onAuthentic
             <div className="auth-role-block"><span className="auth-field-label">I’M JOINING AS</span><div className="auth-role-grid">{roles.map(item => <button type="button" key={item.id} aria-pressed={role === item.id} className={`auth-role-card ${role === item.id ? 'auth-role-selected' : ''}`} onClick={() => changeRole(item.id)}><span className="auth-role-icon"><item.icon size={17} /></span><span className="auth-role-title">{item.title}</span><small>{item.badge || item.detail}</small>{role === item.id && <i className="auth-role-check"><Check size={10} /></i>}</button>)}</div></div>
             <div className="auth-two-col"><Field label="FIRST NAME" error={attempted && errors.firstName}><AuthInput autoComplete="given-name" value={form.firstName} onChange={event => updateForm('firstName', event.target.value)} placeholder="e.g. Oluwaseun" /></Field><Field label="SURNAME" error={attempted && errors.surname}><AuthInput autoComplete="family-name" value={form.surname} onChange={event => updateForm('surname', event.target.value)} placeholder="e.g. Adebayo" /></Field></div>
             <Field label="EMAIL ADDRESS" error={attempted && errors.email}><AuthInput icon={Mail} type="email" autoComplete="email" value={form.email} onChange={event => updateForm('email', event.target.value)} placeholder="you@student.edu.ng" /></Field>
-            <Field label="WHATSAPP PHONE NUMBER" error={attempted && errors.phone} hint="Enter 10 digits without the leading 0 so we can send your verification code."><span className="auth-phone-wrap"><span className="auth-country-code"><span>🇳🇬</span> +234</span><input type="tel" inputMode="numeric" autoComplete="tel-national" maxLength="10" value={form.phone} onChange={event => updateForm('phone', event.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="801 234 5678" /></span></Field>
+            <Field label="PHONE NUMBER (OPTIONAL)" error={attempted && errors.phone} hint="Phone verification is paused. Any number entered here will remain unverified."><span className="auth-phone-wrap"><span className="auth-country-code"><span>🇳🇬</span> +234</span><input type="tel" inputMode="numeric" autoComplete="tel-national" maxLength="10" value={form.phone} onChange={event => updateForm('phone', event.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="801 234 5678" /></span></Field>
             <div className="auth-personal-row"><Field label="GENDER" error={attempted && errors.gender}><span className="auth-select-wrap"><select value={form.gender} onChange={event => updateForm('gender', event.target.value)}><option value="">Select preference</option><option>Male</option><option>Female</option><option>Prefer not to say</option></select><ChevronDown size={15} /></span></Field>
               <Field label="PROFILE PHOTO"><span className="auth-photo-picker"><span className="auth-photo-avatar">{photoName ? <img src={photoName} alt="Profile preview" /> : <b>{`${form.firstName[0] || ''}${form.surname[0] || ''}` || <UserRound size={17} />}</b>}</span><span><b>{photo ? photo.name : 'Add a photo'}</b><small>Optional · JPG or PNG</small></span><input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload profile photo" onChange={event => setPhoto(event.target.files?.[0] || '')} /></span></Field>
             </div>
@@ -416,14 +346,12 @@ export default function AuthPage({ initialMode = 'Sign in', onClose, onAuthentic
             </>}
             <Field label="REFERRAL CODE (OPTIONAL)" hint="Have a friend’s code? Add it to unlock a welcome reward."><AuthInput value={form.referral} onChange={event => updateForm('referral', event.target.value.toUpperCase().replace(/\s/g, ''))} placeholder="e.g. TUNDE26" />{referralName && <span className="auth-referral-valid"><Check size={13} /> Referred by {referralName} — 20% first-month discount unlocked.</span>}</Field>
             <label className={`auth-terms ${attempted && errors.terms ? 'auth-terms-error' : ''}`}><input type="checkbox" checked={form.terms} onChange={event => updateForm('terms', event.target.checked)} /><span>I agree to the <a href="#terms" onClick={event => event.preventDefault()}>Terms of Service</a> and the <a href="#policy" onClick={event => event.preventDefault()}>Lecture Anti-Screen-Recording Policy</a>.</span></label>{attempted && errors.terms && <small className="auth-error auth-terms-message">{errors.terms}</small>}
-            {errors.sendOtp && <p className="auth-error auth-form-error">{errors.sendOtp}</p>}
-            <div className="auth-step-actions"><button className="auth-back-button" type="button" onClick={() => { setStep(1); setErrors({}); setAttempted(false) }}><ArrowLeft size={15} /> Back</button><button className="auth-primary-button" type="submit" disabled={authBusy}>{authBusy ? 'Sending code…' : 'Send WhatsApp verification code'} {!authBusy && <ArrowRight size={16} />}</button></div>
+            {errors.signup && <p className="auth-error auth-form-error">{errors.signup}</p>}
+            <div className="auth-step-actions"><button className="auth-back-button" type="button" onClick={() => { setStep(1); setErrors({}); setAttempted(false) }}><ArrowLeft size={15} /> Back</button><button className="auth-primary-button" type="submit" disabled={authBusy}>{authBusy ? 'Creating account…' : 'Create account with email'} {!authBusy && <ArrowRight size={16} />}</button></div>
           </form>}
         </section>}
 
-        {view === 'otp' && <section className="auth-screen auth-screen-enter auth-otp-screen"><span className="auth-large-icon"><MessageCircle size={23} /></span><span className="auth-kicker">ONE LAST STEP</span><h2>Verify it’s really you.</h2><p className="auth-intro">We sent a 6-digit code to your WhatsApp number ending in <b>{form.phone.slice(-4) || '••••'}</b>.</p><form className="auth-main-form" onSubmit={verifyOtp} noValidate><Field label="6-DIGIT VERIFICATION CODE" error={errors.otp}><input className="auth-otp-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={event => { setOtp(event.target.value.replace(/\D/g, '').slice(0, 6)); setErrors({}) }} placeholder="• • • • • •" /></Field><button className="auth-primary-button" type="submit" disabled={authBusy}>{authBusy ? 'Creating account…' : 'Verify & create account'} {!authBusy && <ArrowRight size={16} />}</button><p className="auth-resend">Didn’t get a code? <button type="button" disabled={authBusy} onClick={resendOtp}>{authBusy ? 'Sending…' : 'Resend code'}</button></p>{notice && <p className="auth-inline-success"><Check size={13} /> {notice}</p>}<button className="auth-inline-back" type="button" onClick={() => setView('signup')}><ArrowLeft size={14} /> Back to academic profile</button></form></section>}
-
-        {view === 'email-pending' && <section className="auth-screen auth-screen-enter auth-otp-screen"><span className="auth-large-icon"><Mail size={23} /></span><span className="auth-kicker">EMAIL CONFIRMATION</span><h2>Check your inbox.</h2><p className="auth-intro">Your WhatsApp number is verified. Click the confirmation link we sent to <b>{form.email}</b> to activate your account.</p>{role !== 'Student' && <p className="auth-intro">Your {role} access request will remain pending admin approval; you’ll have Student access until it is approved.</p>}<div className="auth-main-form">{errors.emailPending && <p className="auth-error auth-form-error">{errors.emailPending}</p>}<button type="button" className="auth-primary-button" disabled={authBusy} onClick={resendConfirmation}>{authBusy ? 'Sending…' : 'Resend confirmation email'} {!authBusy && <ArrowRight size={16} />}</button>{notice && <p className="auth-inline-success"><Check size={13} /> {notice}</p>}<button className="auth-inline-back" type="button" onClick={() => { setLoginIdentifier(form.email); setViewWithReset('login') }}><ArrowLeft size={14} /> Back to sign in</button></div></section>}
+        {view === 'email-pending' && <section className="auth-screen auth-screen-enter auth-otp-screen"><span className="auth-large-icon"><Mail size={23} /></span><span className="auth-kicker">EMAIL CONFIRMATION</span><h2>Check your inbox.</h2><p className="auth-intro">Click the confirmation link we sent to <b>{form.email}</b> to activate your account. Phone verification is paused for now.</p>{role !== 'Student' && <p className="auth-intro">Your {role} access request will remain pending admin approval; you’ll have Student access until it is approved.</p>}<div className="auth-main-form">{errors.emailPending && <p className="auth-error auth-form-error">{errors.emailPending}</p>}<button type="button" className="auth-primary-button" disabled={authBusy} onClick={resendConfirmation}>{authBusy ? 'Sending…' : 'Resend confirmation email'} {!authBusy && <ArrowRight size={16} />}</button>{notice && <p className="auth-inline-success"><Check size={13} /> {notice}</p>}<button className="auth-inline-back" type="button" onClick={() => { setLoginIdentifier(form.email); setViewWithReset('login') }}><ArrowLeft size={14} /> Back to sign in</button></div></section>}
 
         {view === 'forgot' && <section className="auth-screen auth-screen-enter auth-forgot-screen"><span className="auth-large-icon"><LockKeyhole size={22} /></span><span className="auth-kicker">ACCOUNT RECOVERY</span><h2>{resetSent ? 'Check your inbox.' : 'Forgot your password?'}</h2><p className="auth-intro">{resetSent ? 'If an account exists for this address, a reset link is on its way.' : 'Enter the email address linked to your campus account and we’ll send a reset link.'}</p>{!resetSent && <form className="auth-main-form" onSubmit={event => { event.preventDefault(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(forgotEmail)) { setErrors({ forgot: 'Enter a valid university email address.' }); return } setErrors({}); setResetSent(true) }} noValidate><Field label="UNIVERSITY EMAIL" error={errors.forgot}><AuthInput icon={Mail} type="email" autoComplete="email" value={forgotEmail} onChange={event => { setForgotEmail(event.target.value); setErrors({}) }} placeholder="you@student.edu.ng" /></Field><button className="auth-primary-button" type="submit">Send reset link <ArrowRight size={16} /></button></form>}<button className="auth-inline-back" type="button" onClick={() => { setResetSent(false); setView('login') }}><ArrowLeft size={14} /> Back to log in</button></section>}
 

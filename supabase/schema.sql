@@ -14,7 +14,8 @@ create table if not exists public.profiles (
   first_name text not null,
   surname text not null,
   email text not null unique,
-  phone text not null unique,
+  phone text,
+  phone_verified boolean not null default false,
   gender text not null,
   role text not null default 'Student' check (role in ('Student', 'Course Rep', 'Lecturer')),
   requested_role text not null default 'Student' check (requested_role in ('Student', 'Course Rep', 'Lecturer')),
@@ -30,6 +31,10 @@ create table if not exists public.profiles (
   terms_accepted_at timestamptz not null default now(),
   created_at timestamptz not null default now()
 );
+
+create unique index if not exists profiles_verified_phone_unique
+  on public.profiles (phone)
+  where phone_verified;
 
 alter table public.profiles enable row level security;
 grant select on public.profiles to authenticated;
@@ -54,29 +59,11 @@ security definer
 set search_path = ''
 as $$
 declare
-  verification_token uuid;
   requested_role text;
   assigned_courses text[];
 begin
   if coalesce(new.raw_user_meta_data ->> 'terms_accepted', 'false') <> 'true' then
     raise exception 'Terms must be accepted before account creation';
-  end if;
-
-  begin
-    verification_token := (new.raw_user_meta_data ->> 'registration_token')::uuid;
-  exception when invalid_text_representation then
-    raise exception 'A valid WhatsApp verification is required to create an account';
-  end;
-
-  delete from public.phone_verification_tokens
-  where token = verification_token
-    and lower(email) = lower(new.email)
-    and phone = new.raw_user_meta_data ->> 'phone'
-    and expires_at > now()
-  returning token into verification_token;
-
-  if not found then
-    raise exception 'A valid WhatsApp verification is required to create an account';
   end if;
 
   requested_role := coalesce(new.raw_user_meta_data ->> 'requested_role', 'Student');
@@ -89,7 +76,7 @@ begin
   from jsonb_array_elements_text(coalesce(new.raw_user_meta_data -> 'course_codes', '[]'::jsonb)) as item(course_code);
 
   insert into public.profiles (
-    id, first_name, surname, email, phone, gender,
+    id, first_name, surname, email, phone, phone_verified, gender,
     role, requested_role, status, matric, faculty, department, level,
     title, staff_id, referral, course_codes
   )
@@ -98,7 +85,8 @@ begin
     coalesce(new.raw_user_meta_data ->> 'first_name', ''),
     coalesce(new.raw_user_meta_data ->> 'surname', ''),
     lower(new.email),
-    new.raw_user_meta_data ->> 'phone',
+    nullif(new.raw_user_meta_data ->> 'phone', ''),
+    false,
     coalesce(new.raw_user_meta_data ->> 'gender', ''),
     'Student',
     requested_role,
