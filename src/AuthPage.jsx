@@ -13,7 +13,7 @@ function emailRedirectUrl() {
 const roles = [
   { id: 'Student', title: 'Student', detail: 'Join classes & campus life', icon: GraduationCap },
   { id: 'Course Rep', title: 'Course Rep', detail: 'Help your class stay in sync', icon: Users, badge: 'Auth code required' },
-  { id: 'Lecturer', title: 'Lecturer', detail: 'Teach, connect & broadcast', icon: Radio, badge: 'Admin & broadcast' },
+  { id: 'Lecturer', title: 'Lecturer', detail: 'Teach, connect & broadcast', icon: Radio, badge: 'Live broadcast tools' },
 ]
 
 const facultyDepartments = {

@@ -36,19 +36,23 @@ const navItems = [
   { id: 'community', label: 'Community', icon: MessageCircle, count: '3' },
   { id: 'wallet', label: 'Plans & rewards', icon: Wallet, section: 'YOUR ACCOUNT' },
   { id: 'profile', label: 'Profile & settings', icon: Settings },
+  { id: 'admin', label: 'User management', icon: ShieldCheck, section: 'ADMIN', adminOnly: true },
 ]
 
 const roles = ['Student', 'Course Rep', 'Lecturer']
+const dashboardRoles = [...roles, 'Admin']
 const roleDetails = {
   Student: { name: 'Tunde Okafor', title: 'Computer Science · 300 Level', id: '2021/125874', initials: 'TO', role: 'Student' },
   'Course Rep': { name: 'Favour Oladipo', title: 'Computer Science · 300 Level', id: '2021/125891', initials: 'FO', role: 'Course Rep' },
   Lecturer: { name: 'Dr. Kemi Adebayo', title: 'Senior Lecturer · Computer Science', id: 'STAFF/CSC/042', initials: 'KA', role: 'Lecturer' },
+  Admin: { name: 'CampusLive Admin', title: 'CampusLive administrator', id: 'ADMIN', initials: 'CA', role: 'Admin' },
 }
 
-function getSavedActivePage() {
+function getSavedActivePage(role = 'Student') {
   try {
     const savedPage = sessionStorage.getItem('campuslive-active-page')
-    return navItems.some(item => item.id === savedPage) ? savedPage : 'overview'
+    const savedItem = navItems.find(item => item.id === savedPage)
+    return savedItem && (!savedItem.adminOnly || role === 'Admin') ? savedPage : 'overview'
   } catch {
     return 'overview'
   }
@@ -99,7 +103,7 @@ function Sidebar({ active, setActive, role, mobileOpen, setMobileOpen, onSignOut
       </button>
       <div className="campus-select"><span className="campus-emblem"><GraduationCap size={17} /></span><span><b>LAUTECH</b><small>Ogbomoso campus</small></span><ChevronDown size={15} /></div>
       <nav className="side-nav" aria-label="Main navigation">
-        {navItems.map(item => <div key={item.id}>
+        {navItems.filter(item => !item.adminOnly || role === 'Admin').map(item => <div key={item.id}>
           {item.section && <p className="nav-section">{item.section}</p>}
           <button className={`nav-link ${active === item.id ? 'nav-active' : ''}`} onClick={() => { setActive(item.id); setMobileOpen(false) }}>
             <item.icon size={18} strokeWidth={1.8} /><span>{item.label}</span>
@@ -123,7 +127,7 @@ function Topbar({ role, setRole, user, demoMode, setMobileOpen, setActive, onSig
   const [noticeOpen, setNoticeOpen] = useState(false)
   return <header className="topbar">
     <button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={21} /></button>
-    <div className="breadcrumb"><span>LAUTECH</span><ChevronRight size={14} /><b>{role === 'Lecturer' ? 'Staff portal' : 'Student portal'}</b></div>
+    <div className="breadcrumb"><span>LAUTECH</span><ChevronRight size={14} /><b>{role === 'Admin' ? 'Admin portal' : role === 'Lecturer' ? 'Staff portal' : 'Student portal'}</b></div>
     <div className="topbar-right">
       {demoMode && <div className="role-picker-wrap">
         <button className="role-picker" onClick={() => setRoleMenu(!roleMenu)}><span className="role-indicator" />Preview as <b>{role}</b><ChevronDown size={14} /></button>
@@ -359,9 +363,115 @@ function ProfilePage({ role, setRole, user, demoMode }) {
   const profile = user || roleDetails[role]
   const [saved, setSaved] = useState(false)
   return <div className="page-content"><div className="page-title-row"><div><p className="eyebrow">MAKE CAMPUSLIVE YOURS</p><h1>Profile & settings</h1><p>Manage your campus identity and preferences.</p></div><Button variant="secondary" onClick={() => setSaved(true)}>{saved ? <><Check size={15} /> Saved</> : <><CheckCheck size={15} /> Save changes</>}</Button></div>
-    <div className="profile-layout"><div className="profile-main"><section className="panel identity-card"><div className="identity-banner"><span className="identity-pattern">✳</span><Avatar initials={profile.initials} tone={role === 'Lecturer' ? 'violet' : role === 'Course Rep' ? 'amber' : 'lilac'} size="xl" /></div><div className="identity-info"><div><h2>{profile.name}</h2><p>{profile.title}</p></div><span className="verified-profile"><ShieldCheck size={14} /> {demoMode ? 'Demo profile' : 'Email confirmed'}</span></div><div className="identity-fields"><div><span>{role === 'Lecturer' ? 'STAFF ID' : 'MATRIC NUMBER'}</span><b>{profile.id || '—'}</b></div><div><span>DEPARTMENT</span><b>{profile.department || '—'}</b></div><div><span>FACULTY</span><b>{profile.faculty || '—'}</b></div><div><span>LEVEL</span><b>{profile.level || (role === 'Lecturer' ? 'Academic staff' : '—')}</b></div><div><span>SUBSCRIPTION</span><b className="profile-subscription"><i /> CampusLive Plus · Active</b></div><div><span>CAMPUS</span><b>LAUTECH, Ogbomoso</b></div></div></section>
+    <div className="profile-layout"><div className="profile-main"><section className="panel identity-card"><div className="identity-banner"><span className="identity-pattern">✳</span><Avatar initials={profile.initials} tone={role === 'Lecturer' ? 'violet' : role === 'Course Rep' ? 'amber' : 'lilac'} size="xl" /></div><div className="identity-info"><div><h2>{profile.name}</h2><p>{profile.title}</p></div><span className="verified-profile"><ShieldCheck size={14} /> {demoMode ? 'Demo profile' : 'Email confirmed'}</span></div><div className="identity-fields"><div><span>{role === 'Admin' ? 'EMAIL ADDRESS' : role === 'Lecturer' ? 'STAFF ID' : 'MATRIC NUMBER'}</span><b>{profile.id || '—'}</b></div><div><span>DEPARTMENT</span><b>{profile.department || '—'}</b></div><div><span>FACULTY</span><b>{profile.faculty || '—'}</b></div><div><span>LEVEL</span><b>{profile.level || (role === 'Lecturer' ? 'Academic staff' : '—')}</b></div><div><span>SUBSCRIPTION</span><b className="profile-subscription"><i /> CampusLive Plus · Active</b></div><div><span>CAMPUS</span><b>LAUTECH, Ogbomoso</b></div></div></section>
       <section className="panel academic-badges"><div className="panel-heading"><div><h2>Academic badges</h2><p>A little recognition for showing up.</p></div><span className="badge-count">3 EARNED</span></div><div className="badge-grid"><div><span className="badge-medal medal-blue"><GraduationCap size={21} /></span><b>Early Bird</b><small>Joined 5 live lectures</small></div><div><span className="badge-medal medal-gold"><Flame size={21} /></span><b>On a Roll</b><small>4-day learning streak</small></div><div><span className="badge-medal medal-green"><Users size={21} /></span><b>Campus Connector</b><small>Referred 2 friends</small></div><div className="badge-locked"><span className="badge-medal medal-locked"><Sparkles size={21} /></span><b>Top Contributor</b><small>Ask 10 great questions</small></div></div></section>
     </div><aside className="profile-aside"><section className="panel settings-card"><h3>Account settings</h3><button><span><Bell size={16} /><b>Notifications</b></span><span className="setting-enabled">On <ChevronRight size={14} /></span></button><button><span><ShieldCheck size={16} /><b>Privacy & security</b></span><ChevronRight size={14} /></button><button><span><Wallet size={16} /><b>Billing & subscription</b></span><ChevronRight size={14} /></button><button><span><CircleHelp size={16} /><b>Help & support</b></span><ChevronRight size={14} /></button></section>{demoMode && <section className="panel role-preview-card"><span className="role-preview-icon"><Activity size={17} /></span><h3>Role preview</h3><p>Explore CampusLive from a different campus perspective.</p><select aria-label="Preview role" value={role} onChange={event => setRole(event.target.value)}>{roles.map(item => <option key={item}>{item}</option>)}</select><small>Changes are only applied in this preview.</small></section>}</aside></div>
+  </div>
+}
+
+function AdminPage() {
+  const [profiles, setProfiles] = useState([])
+  const [roleDrafts, setRoleDrafts] = useState({})
+  const [loading, setLoading] = useState(true)
+  const [savingId, setSavingId] = useState(null)
+  const [loadError, setLoadError] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [savedNotice, setSavedNotice] = useState('')
+
+  const loadProfiles = async () => {
+    setLoading(true)
+    setLoadError('')
+    try {
+      const { data, error } = await getSupabaseClient()
+        .from('profiles')
+        .select('id, first_name, surname, email, role, requested_role, status, created_at')
+        .order('created_at', { ascending: false })
+
+      if (error) throw error
+      const rows = data || []
+      setProfiles(rows)
+      setRoleDrafts(Object.fromEntries(rows.map(profile => [
+        profile.id,
+        profile.status === 'pending' ? profile.requested_role : profile.role,
+      ])))
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Could not load accounts.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadProfiles()
+  }, [])
+
+  const saveRole = async profile => {
+    const nextRole = roleDrafts[profile.id] || profile.role
+    if (nextRole === profile.role && profile.status !== 'pending') return
+
+    setSavingId(profile.id)
+    setActionError('')
+    setSavedNotice('')
+    try {
+      const { error } = await getSupabaseClient().rpc('admin_set_profile_role', {
+        p_profile_id: profile.id,
+        p_role: nextRole,
+      })
+      if (error) throw error
+
+      setSavedNotice(`Updated access for ${profile.first_name} ${profile.surname}.`)
+      await loadProfiles()
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Could not update this account.')
+    } finally {
+      setSavingId(null)
+    }
+  }
+
+  return <div className="page-content admin-page">
+    <div className="page-title-row">
+      <div>
+        <p className="eyebrow">ADMINISTRATION</p>
+        <h1>User management</h1>
+        <p>Review access requests and manage account roles.</p>
+      </div>
+      <Button variant="secondary" onClick={() => void loadProfiles()} disabled={loading}>
+        {loading ? 'Loading…' : 'Refresh accounts'}
+      </Button>
+    </div>
+    {loadError && <p className="auth-error auth-form-error" role="alert">{loadError}</p>}
+    {actionError && <p className="auth-error auth-form-error" role="alert">{actionError}</p>}
+    {savedNotice && <p className="auth-inline-success" role="status">{savedNotice}</p>}
+    <section className="panel">
+      <div className="panel-heading">
+        <div><h2>Accounts</h2><p>Role changes are checked by Supabase before they are saved.</p></div>
+      </div>
+      {loading ? <p className="panel-empty">Loading accounts…</p> : loadError ? null : profiles.length === 0
+        ? <p className="panel-empty">No accounts have registered yet.</p>
+        : <div className="table-scroll"><table>
+          <thead><tr><th>NAME</th><th>EMAIL</th><th>REQUESTED ACCESS</th><th>STATUS</th><th>ROLE</th><th>ACTION</th></tr></thead>
+          <tbody>{profiles.map(profile => {
+            const selectedRole = roleDrafts[profile.id] || profile.role
+            const changed = selectedRole !== profile.role || profile.status === 'pending'
+            return <tr key={profile.id}>
+              <td>{`${profile.first_name} ${profile.surname}`.trim()}</td>
+              <td>{profile.email}</td>
+              <td>{profile.requested_role === 'Student' ? '—' : profile.requested_role}</td>
+              <td>{profile.status === 'pending' ? 'Pending approval' : 'Active'}</td>
+              <td><select
+                aria-label={`Role for ${profile.email}`}
+                value={selectedRole}
+                onChange={event => setRoleDrafts(current => ({ ...current, [profile.id]: event.target.value }))}
+              >{dashboardRoles.map(roleOption => <option key={roleOption}>{roleOption}</option>)}</select></td>
+              <td><Button
+                variant="primary"
+                disabled={!changed || savingId === profile.id}
+                onClick={() => void saveRole(profile)}
+              >{savingId === profile.id ? 'Saving…' : profile.status === 'pending' ? 'Approve request' : 'Save role'}</Button></td>
+            </tr>
+          })}</tbody>
+        </table></div>}
+    </section>
   </div>
 }
 
@@ -465,7 +575,7 @@ export default function App() {
   const [role, setRole] = useState(getSavedRole)
   const [currentUser, setCurrentUser] = useState(null)
   const [demoMode, setDemoMode] = useState(hasSavedDemoSession)
-  const [active, setActive] = useState(getSavedActivePage)
+  const [active, setActive] = useState(() => getSavedActivePage(getSavedRole()))
   const [mobileOpen, setMobileOpen] = useState(false)
   const [modal, setModal] = useState(null)
   const [authOpen, setAuthOpen] = useState(false)
@@ -500,12 +610,12 @@ export default function App() {
   }
   const enterDashboard = account => {
     const accountData = account && !account.nativeEvent ? account : null
-    const nextRole = roles.includes(accountData?.role) ? accountData.role : 'Student'
+    const nextRole = dashboardRoles.includes(accountData?.role) ? accountData.role : 'Student'
     const isDemo = !accountData?.profileId || accountData.demo === true
     setRole(nextRole)
     setDemoMode(isDemo)
     setCurrentUser(isDemo ? null : accountData)
-    setActive(getSavedActivePage())
+    setActive(getSavedActivePage(nextRole))
     try {
       if (isDemo) {
         sessionStorage.setItem('campuslive-demo', 'true')
@@ -572,6 +682,7 @@ export default function App() {
         {active === 'community' && <CommunityHub role={role} setModal={setModal} />}
         {active === 'wallet' && <WalletPage setModal={setModal} />}
         {active === 'profile' && <ProfilePage role={role} setRole={setRole} user={user} demoMode={demoMode} />}
+        {active === 'admin' && role === 'Admin' && <AdminPage />}
       </div>
       {modal?.type === 'post' && <PostModal close={() => setModal(null)} onPublish={modal.onPublish} />}
       {modal?.type === 'checkout' && <CheckoutModal close={() => setModal(null)} />}
