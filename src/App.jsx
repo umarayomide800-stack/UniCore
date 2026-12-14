@@ -69,11 +69,7 @@ function getSavedRole() {
 }
 
 function hasSavedDemoSession() {
-  try {
-    return sessionStorage.getItem('campuslive-demo') === 'true'
-  } catch {
-    return false
-  }
+  return false
 }
 
 function Avatar({ initials, tone = 'lilac', size = 'md', online = false }) {
@@ -647,7 +643,7 @@ function CheckoutModal({ close }) {
   </Modal>
 }
 
-function LandingPage({ onExplore, onAuth }) {
+function LandingPage({ onAuth }) {
   const [menuOpen, setMenuOpen] = useState(false)
   return <div className="landing-page">
     <header className="landing-header">
@@ -668,7 +664,7 @@ function LandingPage({ onExplore, onAuth }) {
           <div className="landing-campus-pill"><span><GraduationCap size={14} /></span> MADE FOR LAUTECH STUDENTS</div>
           <h1>Your campus.<br />Your people.<br /><span>Your next big thing.</span></h1>
           <p>One place to join live lectures, find your study people, and stay ahead of every campus update.</p>
-          <div className="landing-hero-actions"><button className="landing-cta" onClick={() => onAuth('Sign up')}>Get started for free <ArrowRight size={16} /></button><button className="landing-demo" onClick={onExplore}><span><Play size={13} fill="currentColor" /></span> Explore the campus</button></div>
+          <div className="landing-hero-actions"><button className="landing-cta" onClick={() => onAuth('Sign up')}>Get started for free <ArrowRight size={16} /></button></div>
           <div className="landing-social-proof"><div className="landing-avatar-stack"><Avatar initials="AB" tone="lilac" size="xs" /><Avatar initials="FO" tone="amber" size="xs" /><Avatar initials="DO" tone="peach" size="xs" /><Avatar initials="TO" tone="green" size="xs" /></div><span><b>Built for your campus life</b><small>Learning is better when we do it together.</small></span></div>
         </div>
         <div className="landing-hero-art" aria-label="CampusLive classroom preview">
@@ -700,7 +696,7 @@ function LandingPage({ onExplore, onAuth }) {
 
       <section className="landing-final-cta"><div className="landing-final-icon"><Sparkles size={20} /></div><span className="landing-kicker">YOUR NEXT SEMESTER STARTS HERE</span><h2>Make campus feel a little closer.</h2><p>Join your classmates on CampusLive. It’s free to get started.</p><button className="landing-cta" onClick={() => onAuth('Sign up')}>Join your campus <ArrowRight size={16} /></button><small>No payment required to create your account.</small></section>
     </main>
-    <footer className="landing-footer"><a className="landing-brand" href="#home"><span className="brand-mark"><Activity size={18} /></span><span>campus<span>live</span></span></a><span>Made for campus life at LAUTECH, Ogbomoso.</span><button onClick={onExplore}>Explore the demo <ArrowRight size={13} /></button><small>© 2026 CampusLive</small></footer>
+    <footer className="landing-footer"><a className="landing-brand" href="#home"><span className="brand-mark"><Activity size={18} /></span><span>campus<span>live</span></span></a><span>Made for campus life at LAUTECH, Ogbomoso.</span><small>© 2026 CampusLive</small></footer>
   </div>
 }
 
@@ -715,8 +711,75 @@ function CallModal({ close, callType, room }) {
 function StudioModal({ close }) {
   const [started, setStarted] = useState(false)
   const [course, setCourse] = useState('CSC 301 — Data Structures & Algorithms')
+  const [cameraStream, setCameraStream] = useState(null)
+  const [cameraError, setCameraError] = useState('')
+  const [requestingCamera, setRequestingCamera] = useState(false)
+  const cameraStreamRef = useRef(null)
+  const mountedRef = useRef(false)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      cameraStreamRef.current?.getTracks().forEach(track => track.stop())
+      cameraStreamRef.current = null
+    }
+  }, [])
+
+  const attachCameraPreview = video => {
+    if (video && cameraStream) video.srcObject = cameraStream
+  }
+
+  const toggleCamera = async () => {
+    if (cameraStreamRef.current) {
+      cameraStreamRef.current.getTracks().forEach(track => track.stop())
+      cameraStreamRef.current = null
+      setCameraStream(null)
+      setCameraError('')
+      return
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError('Camera access requires HTTPS or localhost in a supported browser.')
+      return
+    }
+
+    setCameraError('')
+    setRequestingCamera(true)
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+      if (!mountedRef.current) {
+        stream.getTracks().forEach(track => track.stop())
+        return
+      }
+      cameraStreamRef.current = stream
+      setCameraStream(stream)
+    } catch (error) {
+      if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
+        setCameraError('Allow camera access in your browser, then try again.')
+      } else if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
+        setCameraError('No camera was found. Connect a camera and try again.')
+      } else if (error.name === 'NotReadableError' || error.name === 'TrackStartError') {
+        setCameraError('The camera is in use by another app.')
+      } else {
+        setCameraError('Could not start the camera. Check your camera connection and permissions.')
+      }
+    } finally {
+      if (mountedRef.current) setRequestingCamera(false)
+    }
+  }
+
   return <Modal title={started ? 'You’re live!' : 'Broadcast studio'} subtitle={started ? 'Your students have been notified.' : 'Set up your class and get ready to go live.'} onClose={close}>
-    {started ? <div className="studio-live-state"><div className="studio-preview"><span><i /> LIVE</span><Radio size={28} /></div><p>CSC 301 · 0 students watching</p><Button variant="primary" onClick={close}><Check size={15} /> Continue to classroom</Button></div> : <div className="studio-form"><label>COURSE<select value={course} onChange={event => setCourse(event.target.value)}><option>CSC 301 — Data Structures & Algorithms</option><option>CSC 305 — Operating Systems I</option><option>GNS 202 — Peace & Conflict Resolution</option></select></label><label>CLASS TITLE<input defaultValue="Week 6: Binary Trees & Traversal" /></label><div className="studio-preview"><span className="studio-camera-icon"><Video size={25} /></span><span>Camera preview</span><button onClick={() => {}}>Enable camera</button></div><label className="notify-students"><input type="checkbox" defaultChecked /> Notify enrolled students when I go live</label><Button variant="primary" className="auth-submit" onClick={() => setStarted(true)}><Radio size={15} /> Go live now</Button></div>}
+    {started ? <div className="studio-live-state"><div className={`studio-preview ${cameraStream ? 'studio-preview-camera' : ''}`}>{cameraStream ? <video ref={attachCameraPreview} autoPlay playsInline muted /> : <Radio size={28} />}<span><i /> LIVE</span></div><p>CSC 301 · 0 students watching</p><Button variant="primary" onClick={close}><Check size={15} /> Continue to classroom</Button></div> : <div className="studio-form">
+      <label>COURSE<select value={course} onChange={event => setCourse(event.target.value)}><option>CSC 301 — Data Structures & Algorithms</option><option>CSC 305 — Operating Systems I</option><option>GNS 202 — Peace & Conflict Resolution</option></select></label>
+      <label>CLASS TITLE<input defaultValue="Week 6: Binary Trees & Traversal" /></label>
+      <div className={`studio-preview ${cameraStream ? 'studio-preview-camera' : ''}`}>
+        {cameraStream ? <video ref={attachCameraPreview} autoPlay playsInline muted /> : <span className="studio-camera-icon"><Video size={25} /></span>}
+        <span role={cameraError ? 'alert' : undefined}>{cameraError || (cameraStream ? 'Camera is ready' : 'Camera preview')}</span>
+        <button type="button" disabled={requestingCamera} onClick={toggleCamera}>{requestingCamera ? 'Enabling…' : cameraStream ? 'Disable camera' : 'Enable camera'}</button>
+      </div>
+      <label className="notify-students"><input type="checkbox" defaultChecked /> Notify enrolled students when I go live</label>
+      <Button variant="primary" className="auth-submit" onClick={() => setStarted(true)}><Radio size={15} /> Go live now</Button>
+    </div>}
   </Modal>
 }
 
@@ -838,6 +901,6 @@ export default function App() {
       {modal?.type === 'call' && <CallModal close={() => { modal.onLeave?.() }} callType={modal.callType} room={modal.room} />}
       {modal?.type === 'studio' && <StudioModal close={() => setModal(null)} />}
       {role === 'Lecturer' && active === 'overview' && <button className="floating-studio" onClick={() => setModal({ type: 'studio' })}><Radio size={16} /> Go live <span><Plus size={13} /></span></button>}
-    </> : authOpen ? <AuthPage initialMode={authMode} onClose={() => setAuthOpen(false)} onAuthenticated={enterDashboard} /> : <LandingPage onExplore={enterDashboard} onAuth={openAuth} />}
+    </> : authOpen ? <AuthPage initialMode={authMode} onClose={() => setAuthOpen(false)} onAuthenticated={enterDashboard} /> : <LandingPage onAuth={openAuth} />}
   </div>
 }

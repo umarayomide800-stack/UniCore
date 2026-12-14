@@ -26,12 +26,6 @@ const facultyDepartments = {
 
 const lecturerDepartments = Object.values(facultyDepartments).flat()
 const referralNames = { TUNDE26: 'Tunde A.', AMINA26: 'Amina B.', FAVOUR26: 'Favour O.' }
-const demoAccounts = {
-  Student: { identifier: 'tunde.okafor@lautech.edu.ng', password: 'CampusLive26!' },
-  'Course Rep': { identifier: 'favour.oladipo@lautech.edu.ng', password: 'CampusLive26!' },
-  Lecturer: { identifier: 'kemi.adebayo@lautech.edu.ng', password: 'CampusLive26!' },
-}
-
 function getReferralFromUrl() {
   return new URLSearchParams(window.location.search).get('ref')?.trim().toUpperCase() || ''
 }
@@ -101,7 +95,6 @@ export default function AuthPage({ initialMode = 'Sign in', onClose, onAuthentic
   const [loginPassword, setLoginPassword] = useState('')
   const [loginVisible, setLoginVisible] = useState(false)
   const [remember, setRemember] = useState(true)
-  const [demoRole, setDemoRole] = useState('Student')
   const [authBusy, setAuthBusy] = useState(false)
   const [forgotEmail, setForgotEmail] = useState('')
   const [resetSent, setResetSent] = useState(false)
@@ -173,12 +166,6 @@ export default function AuthPage({ initialMode = 'Sign in', onClose, onAuthentic
       setErrors({ login: 'Enter your email address and a password of at least 8 characters.' })
       return
     }
-    const demoAccount = demoAccounts[demoRole]
-    if (loginIdentifier.trim().toLowerCase() === demoAccount.identifier && loginPassword === demoAccount.password) {
-      onAuthenticated?.({ role: demoRole, identifier: loginIdentifier, remember, demo: true })
-      return
-    }
-
     setAuthBusy(true)
     setErrors({})
     try {
@@ -244,9 +231,9 @@ export default function AuthPage({ initialMode = 'Sign in', onClose, onAuthentic
         throw new Error('This email may already be registered. Try signing in instead.')
       }
       if (data.session) {
-        const { error: signOutError } = await supabase.auth.signOut()
-        if (signOutError) throw signOutError
-        throw new Error('Email confirmations are disabled. Enable them in Supabase Auth before creating accounts.')
+        const profile = await loadProfile(data.user.id)
+        onAuthenticated?.(profileToAccount(profile))
+        return
       }
 
       setNotice(`Check ${form.email} for the confirmation link. Your phone number, if provided, is not verified yet.`)
@@ -255,6 +242,26 @@ export default function AuthPage({ initialMode = 'Sign in', onClose, onAuthentic
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (error) {
       setErrors({ signup: error instanceof Error ? error.message : 'Could not create your account. Please try again.' })
+    } finally {
+      setAuthBusy(false)
+    }
+  }
+  const submitForgotPassword = async event => {
+    event.preventDefault()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(forgotEmail)) {
+      setErrors({ forgot: 'Enter a valid university email address.' })
+      return
+    }
+    setAuthBusy(true)
+    setErrors({})
+    try {
+      const { error } = await getSupabaseClient().auth.resetPasswordForEmail(forgotEmail.trim().toLowerCase(), {
+        redirectTo: emailRedirectUrl(),
+      })
+      if (error) throw error
+      setResetSent(true)
+    } catch (error) {
+      setErrors({ forgot: error instanceof Error ? error.message : 'Could not send the reset email.' })
     } finally {
       setAuthBusy(false)
     }
@@ -284,14 +291,6 @@ export default function AuthPage({ initialMode = 'Sign in', onClose, onAuthentic
     setCourseDraft('')
     setErrors(current => ({ ...current, courses: '' }))
   }
-  const fillDemo = nextRole => {
-    const account = demoAccounts[nextRole]
-    setDemoRole(nextRole)
-    setLoginIdentifier(account.identifier)
-    setLoginPassword(account.password)
-    setErrors({})
-  }
-
   return <main className="auth-page">
     <AuthBrandPanel />
     <section className="auth-form-panel">
@@ -314,7 +313,6 @@ export default function AuthPage({ initialMode = 'Sign in', onClose, onAuthentic
             <div className="auth-form-divider"><span /> <small>SECURE CAMPUS ACCESS</small> <span /></div>
             <div className="auth-secure-note"><ShieldCheck size={14} /> Your campus identity is protected with secure sign-in.</div>
           </form>
-          <div className="auth-demo"><div className="auth-demo-heading"><span>DEMO ACCESS</span><small>Fill a role to preview the app</small></div><div className="auth-demo-buttons">{roles.map(item => <button key={item.id} className={demoRole === item.id ? 'demo-role-active' : ''} onClick={() => fillDemo(item.id)}>Fill {item.title}</button>)}</div></div>
         </section>}
 
         {view === 'signup' && <section className="auth-screen auth-screen-enter">
@@ -353,7 +351,7 @@ export default function AuthPage({ initialMode = 'Sign in', onClose, onAuthentic
 
         {view === 'email-pending' && <section className="auth-screen auth-screen-enter auth-otp-screen"><span className="auth-large-icon"><Mail size={23} /></span><span className="auth-kicker">EMAIL CONFIRMATION</span><h2>Check your inbox.</h2><p className="auth-intro">Click the confirmation link we sent to <b>{form.email}</b> to activate your account. Phone verification is paused for now.</p>{role !== 'Student' && <p className="auth-intro">Your {role} access request will remain pending admin approval; you’ll have Student access until it is approved.</p>}<div className="auth-main-form">{errors.emailPending && <p className="auth-error auth-form-error">{errors.emailPending}</p>}<button type="button" className="auth-primary-button" disabled={authBusy} onClick={resendConfirmation}>{authBusy ? 'Sending…' : 'Resend confirmation email'} {!authBusy && <ArrowRight size={16} />}</button>{notice && <p className="auth-inline-success"><Check size={13} /> {notice}</p>}<button className="auth-inline-back" type="button" onClick={() => { setLoginIdentifier(form.email); setViewWithReset('login') }}><ArrowLeft size={14} /> Back to sign in</button></div></section>}
 
-        {view === 'forgot' && <section className="auth-screen auth-screen-enter auth-forgot-screen"><span className="auth-large-icon"><LockKeyhole size={22} /></span><span className="auth-kicker">ACCOUNT RECOVERY</span><h2>{resetSent ? 'Check your inbox.' : 'Forgot your password?'}</h2><p className="auth-intro">{resetSent ? 'If an account exists for this address, a reset link is on its way.' : 'Enter the email address linked to your campus account and we’ll send a reset link.'}</p>{!resetSent && <form className="auth-main-form" onSubmit={event => { event.preventDefault(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(forgotEmail)) { setErrors({ forgot: 'Enter a valid university email address.' }); return } setErrors({}); setResetSent(true) }} noValidate><Field label="UNIVERSITY EMAIL" error={errors.forgot}><AuthInput icon={Mail} type="email" autoComplete="email" value={forgotEmail} onChange={event => { setForgotEmail(event.target.value); setErrors({}) }} placeholder="you@student.edu.ng" /></Field><button className="auth-primary-button" type="submit">Send reset link <ArrowRight size={16} /></button></form>}<button className="auth-inline-back" type="button" onClick={() => { setResetSent(false); setView('login') }}><ArrowLeft size={14} /> Back to log in</button></section>}
+        {view === 'forgot' && <section className="auth-screen auth-screen-enter auth-forgot-screen"><span className="auth-large-icon"><LockKeyhole size={22} /></span><span className="auth-kicker">ACCOUNT RECOVERY</span><h2>{resetSent ? 'Check your inbox.' : 'Forgot your password?'}</h2><p className="auth-intro">{resetSent ? 'If an account exists for this address, a reset link is on its way.' : 'Enter the email address linked to your campus account and we’ll send a reset link.'}</p>{!resetSent && <form className="auth-main-form" onSubmit={submitForgotPassword} noValidate><Field label="UNIVERSITY EMAIL" error={errors.forgot}><AuthInput icon={Mail} type="email" autoComplete="email" value={forgotEmail} onChange={event => { setForgotEmail(event.target.value); setErrors({}) }} placeholder="you@student.edu.ng" /></Field>{errors.forgot && <p className="auth-error auth-form-error">{errors.forgot}</p>}<button className="auth-primary-button" type="submit" disabled={authBusy}>{authBusy ? 'Sending…' : 'Send reset link'} {!authBusy && <ArrowRight size={16} />}</button></form>}<button className="auth-inline-back" type="button" onClick={() => { setResetSent(false); setView('login') }}><ArrowLeft size={14} /> Back to log in</button></section>}
 
         <footer className="auth-footer"><span><LockKeyhole size={12} /> Secure access for the LAUTECH community</span><a href="#help" onClick={event => event.preventDefault()}>Need help?</a></footer>
       </div>
