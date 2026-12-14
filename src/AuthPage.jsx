@@ -32,7 +32,7 @@ function getReferralFromUrl() {
 
 function AuthBrandPanel() {
   return <aside className="auth-showcase">
-    <a className="auth-brand" href="/" aria-label="CampusLive home"><span><Radio size={20} /></span><b>campus<span>live</span></b></a>
+    <a className="auth-brand" href="/" aria-label="UniCore home"><span><Radio size={20} /></span><b>UniCore</b></a>
     <div className="auth-showcase-copy"><span className="auth-showcase-kicker"><Sparkles size={13} /> YOUR CAMPUS, CONNECTED</span><h1>Never miss a word from the back row again.</h1><p>Live lectures, real classmates, and every important campus update — all in one place.</p></div>
     <div className="auth-ticker"><div className="auth-ticker-head"><span className="auth-live-pulse" /> LIVE ON CAMPUS <span className="auth-live-now">NOW</span></div><div className="auth-ticker-body"><span className="auth-ticker-icon"><Radio size={17} /></span><span><b>CSC 301 · Data Structures</b><small>Dr. Kemi Adebayo · Lecture Theatre 3</small></span><strong>342 <small>watching</small></strong></div><div className="auth-ticker-wave"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></div></div>
     <blockquote className="auth-testimonial"><div className="auth-stars">★★★★★</div><p>“I used to miss half the lecture from the back row. Now I can replay the tricky bits and ask questions without shouting across the hall.”</p><footer><span className="auth-testimonial-avatar">AO</span><span><b>Amina O.</b><small>Computer Science · 300 Level</small></span><BadgeCheck size={16} /></footer></blockquote>
@@ -294,11 +294,11 @@ export default function AuthPage({ initialMode = 'Sign in', onClose, onAuthentic
   return <main className="auth-page">
     <AuthBrandPanel />
     <section className="auth-form-panel">
-      <header className="auth-mobile-header"><a className="auth-brand" href="/" aria-label="CampusLive home"><span><Radio size={19} /></span><b>campus<span>live</span></b></a>{onClose && <button className="auth-back-landing" onClick={onClose}><X size={17} /><span>Back</span></button>}</header>
+      <header className="auth-mobile-header"><a className="auth-brand" href="/" aria-label="UniCore home"><span><Radio size={19} /></span><b>UniCore</b></a>{onClose && <button className="auth-back-landing" onClick={onClose}><X size={17} /><span>Back</span></button>}</header>
       <div className="auth-form-content">
         <div className="auth-topline">
           <div className="auth-context"><span className="auth-context-icon"><GraduationCap size={16} /></span><span><b>LAUTECH Ogbomoso</b><small>Secure campus access</small></span></div>
-          {(view === 'login' || view === 'signup') && <p>{view === 'login' ? 'New to CampusLive?' : 'Already have an account?'} <button onClick={() => setViewWithReset(view === 'login' ? 'signup' : 'login')}>{view === 'login' ? 'Create account' : 'Log in'}</button></p>}
+          {(view === 'login' || view === 'signup') && <p>{view === 'login' ? 'New to UniCore?' : 'Already have an account?'} <button onClick={() => setViewWithReset(view === 'login' ? 'signup' : 'login')}>{view === 'login' ? 'Create account' : 'Log in'}</button></p>}
         </div>
 
         {view === 'login' && <section className="auth-screen auth-screen-enter">
@@ -309,7 +309,7 @@ export default function AuthPage({ initialMode = 'Sign in', onClose, onAuthentic
             <div className="auth-login-utilities"><label><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} /> Remember me for 30 days</label><button type="button" onClick={() => setViewWithReset('forgot')}>Forgot password?</button></div>
             <p className="auth-device-policy">On a shared device? Turn off “Remember me” and sign out when you’re done.</p>
             {errors.login && <p className="auth-error auth-form-error">{errors.login}</p>}
-            <button type="submit" className="auth-primary-button" disabled={authBusy}>{authBusy ? 'Signing in…' : 'Log in to CampusLive'} {!authBusy && <ArrowRight size={16} />}</button>
+            <button type="submit" className="auth-primary-button" disabled={authBusy}>{authBusy ? 'Signing in…' : 'Log in to UniCore'} {!authBusy && <ArrowRight size={16} />}</button>
             <div className="auth-form-divider"><span /> <small>SECURE CAMPUS ACCESS</small> <span /></div>
             <div className="auth-secure-note"><ShieldCheck size={14} /> Your campus identity is protected with secure sign-in.</div>
           </form>

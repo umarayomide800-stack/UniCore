@@ -1,26 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Hls from 'hls.js'
 import AuthPage from './AuthPage.jsx'
+import VoiceRoom from './VoiceRoom.jsx'
 import { getSupabaseClient, isSupabaseConfigured, loadProfile, profileToAccount } from './lib/supabase.js'
 import {
   Activity, ArrowDownToLine, ArrowLeft, ArrowRight, Bell, Bookmark, CalendarDays,
   Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3,
   Copy, Download, FileText, Flame, GraduationCap, Headphones, Heart, Home, Info,
-  LogOut, Menu, MessageCircle, Mic, MicOff, MoreHorizontal, Paperclip, Pin,
+  LogOut, Menu, MessageCircle, Mic, MoreHorizontal, Paperclip, Pin,
   Pause, Play, Plus, Radio, Search, Send, Settings, Share2, ShieldCheck, Smile, Sparkles,
-  SquarePen, ThumbsUp, Users, Video, VideoOff, Volume2, Wallet, Waves, X,
+  ThumbsUp, Users, Video, Volume2, Wallet, Waves, X,
 } from 'lucide-react'
 
 const initialQuestions = [
   { id: 1, name: 'Amina Bello', text: 'Can you explain the difference between a stack and a queue one more time?', votes: 18, answered: false },
   { id: 2, name: 'Tunde Okafor', text: 'Will Big O notation be part of the continuous assessment?', votes: 12, answered: false },
   { id: 3, name: 'Chisom Eze', text: 'Could you share the slides after class, please?', votes: 7, answered: true },
-]
-
-const initialMessages = [
-  { id: 1, name: 'Amina Bello', initials: 'AB', color: 'lilac', time: '10:42', text: 'Good morning everyone! Are we starting with linked lists today?' },
-  { id: 2, name: 'Tunde Okafor', initials: 'TO', color: 'peach', time: '10:44', text: 'Yes, Prof said we should have our notes ready 🙌' },
-  { id: 3, name: 'You', initials: 'TO', color: 'green', time: '10:46', text: 'I just joined the live class. The Big O examples are really helpful!' },
 ]
 
 const initialPosts = [
@@ -46,12 +41,12 @@ const roleDetails = {
   Student: { name: 'Tunde Okafor', title: 'Computer Science · 300 Level', id: '2021/125874', initials: 'TO', role: 'Student' },
   'Course Rep': { name: 'Favour Oladipo', title: 'Computer Science · 300 Level', id: '2021/125891', initials: 'FO', role: 'Course Rep' },
   Lecturer: { name: 'Dr. Kemi Adebayo', title: 'Senior Lecturer · Computer Science', id: 'STAFF/CSC/042', initials: 'KA', role: 'Lecturer' },
-  Admin: { name: 'CampusLive Admin', title: 'CampusLive administrator', id: 'ADMIN', initials: 'CA', role: 'Admin' },
+  Admin: { name: 'UniCore Admin', title: 'UniCore administrator', id: 'ADMIN', initials: 'CA', role: 'Admin' },
 }
 
 function getSavedActivePage(role = 'Student') {
   try {
-    const savedPage = sessionStorage.getItem('campuslive-active-page')
+    const savedPage = sessionStorage.getItem('unicore-active-page')
     const savedItem = navItems.find(item => item.id === savedPage)
     return savedItem && (!savedItem.adminOnly || role === 'Admin') ? savedPage : 'overview'
   } catch {
@@ -61,7 +56,7 @@ function getSavedActivePage(role = 'Student') {
 
 function getSavedRole() {
   try {
-    const savedRole = sessionStorage.getItem('campuslive-demo-role')
+    const savedRole = sessionStorage.getItem('unicore-demo-role')
     return roles.includes(savedRole) ? savedRole : 'Student'
   } catch {
     return 'Student'
@@ -96,7 +91,7 @@ function Sidebar({ active, setActive, role, mobileOpen, setMobileOpen, onSignOut
     <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
       <button className="brand" onClick={() => { setActive('overview'); setMobileOpen(false) }}>
         <span className="brand-mark"><Activity size={20} strokeWidth={2.7} /></span>
-        <span>campus<span className="brand-live">live</span><small>LAUTECH CAMPUS</small></span>
+        <span>UniCore<small>LAUTECH CAMPUS</small></span>
       </button>
       <div className="campus-select"><span className="campus-emblem"><GraduationCap size={17} /></span><span><b>LAUTECH</b><small>Ogbomoso campus</small></span><ChevronDown size={15} /></div>
       <nav className="side-nav" aria-label="Main navigation">
@@ -112,7 +107,7 @@ function Sidebar({ active, setActive, role, mobileOpen, setMobileOpen, onSignOut
       <div className="sidebar-bottom">
         <div className="help-card"><span className="help-icon"><CircleHelp size={17} /></span><b>Need a hand?</b><p>We’re here to help you get the most out of campus.</p><button onClick={() => setActive('community')}>Visit help centre <ArrowRight size={13} /></button></div>
         <button className="sidebar-signout" onClick={onSignOut}><LogOut size={16} /> Sign out</button>
-        <span className="sidebar-version">CampusLive v1.0 · Made for campus life</span>
+        <span className="sidebar-version">UniCore v1.0 · Made for campus life</span>
       </div>
     </aside>
   </>
@@ -257,7 +252,7 @@ function LiveClassroom({ role, setModal, setActive }) {
   useEffect(() => {
     if (!isSupabaseConfigured) return
     const supabase = getSupabaseClient()
-    const channel = supabase.channel('campuslive:live:csc-301', {
+    const channel = supabase.channel('unicore:live:csc-301', {
       config: { presence: { key: `viewer-${Date.now()}` } },
     })
     realtimeRef.current = channel
@@ -449,7 +444,6 @@ function ReplayHub({ setActive, role }) {
       <div className="replay-card-body"><div className="replay-card-meta"><span className={`replay-status ${replay.progress === 100 ? 'status-done' : replay.progress > 0 ? 'status-progress' : ''}`}>{attachments[replay.title]?.name || replay.tag}</span><button className={`icon-button replay-save ${saved.includes(replay.title) ? 'is-saved' : ''}`} title="Save replay" onClick={() => setSaved(current => current.includes(replay.title) ? current.filter(item => item !== replay.title) : [...current, replay.title])}><Bookmark size={16} fill={saved.includes(replay.title) ? 'currentColor' : 'none'} /></button></div><h3>{replay.title}</h3><p>{replay.lecturer}</p><div className="replay-card-footer"><span><CalendarDays size={13} />{replay.date}</span>{role === 'Lecturer' ? <label className="icon-button replay-attach" title="Attach lecture slides (PDF)"><input type="file" accept="application/pdf,.pdf" aria-label={`Attach PDF slides for ${replay.title}`} onChange={event => attachSlides(replay.title, event)} /><Paperclip size={15} /></label> : <button title="Download lecture slides" onClick={() => downloadSlides(replay.title)}><Download size={15} /></button>}</div></div>
     </article>)}</div> : <div className="empty-state"><Search size={24} /><b>No lectures found</b><p>Try a different search or course filter.</p></div>}
     <div className="replay-footer"><span>Showing {visible.length} of {replays.length} recordings</span><div><button className="icon-button" aria-label="Previous page" disabled><ChevronLeft size={17} /></button><button className="page-current">1</button><button className="icon-button" aria-label="Next page" disabled><ChevronRight size={17} /></button></div></div>
-    {toast && <div className="toast"><Check size={14} />{toast}</div>}
   </div>
 }
 
@@ -470,33 +464,178 @@ function UpdatesFeed({ role, setModal }) {
   </div>
 }
 
-function CommunityHub({ role, setModal }) {
+function formatChatMessage(row) {
+  return {
+    id: row.id,
+    name: row.author_name,
+    initials: row.author_initials,
+    color: 'lilac',
+    time: new Date(row.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+    text: row.content,
+    createdAt: row.created_at,
+  }
+}
+
+function mergeChatMessages(existing, incoming) {
+  const messagesById = new Map(existing.map(message => [message.id, message]))
+  incoming.forEach(message => messagesById.set(message.id, message))
+  return [...messagesById.values()].sort((left, right) => (
+    new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime()
+  ))
+}
+
+const communityChannels = [
+  ['csc-301-general', 'CSC 301 · General'],
+  ['csc-301-questions', 'Questions & help'],
+  ['300-level-announcements', '300 Level · Announcements'],
+]
+
+function CommunityHub({ user, setModal }) {
   const [channel, setChannel] = useState('csc-301-general')
-  const [messages, setMessages] = useState(initialMessages)
+  const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState('')
-  const [joinedRoom, setJoinedRoom] = useState('')
-  const [toast, setToast] = useState('')
-  const sendMessage = event => { event.preventDefault(); if (!draft.trim()) return; setMessages(current => [...current, { id: Date.now(), name: 'You', initials: roleDetails[role].initials, color: 'green', time: 'Now', text: draft.trim() }]); setDraft('') }
-  const joinCall = type => setModal({ type: 'call', callType: type, onLeave: () => { setModal(null); setJoinedRoom('') }, room: joinedRoom || (type === 'video' ? 'Project Collaborators' : 'CSC 301 Study Room') })
-  return <div className="page-content community-page"><div className="page-title-row"><div><p className="eyebrow">YOUR CAMPUS, YOUR PEOPLE</p><h1>Community</h1><p>Ask questions, share notes, and learn better together.</p></div><Button variant="primary" onClick={() => { setJoinedRoom('CSC 301 Study Room'); joinCall('voice') }}><Headphones size={16} /> Join a study room</Button></div>
-    <div className="community-shell panel"><aside className="community-sidebar"><div className="community-search"><Search size={15} /><input placeholder="Search conversations" /></div><div className="community-side-label">YOUR COURSES <button title="Add course"><Plus size={14} /></button></div>{[['csc-301-general', 'CSC 301 · General', '12'], ['csc-301-questions', 'Questions & help', '4'], ['300-level-announcements', '300 Level · Announcements', '']].map(([id, label, count]) => <button className={`channel-link ${channel === id ? 'channel-active' : ''}`} key={id} onClick={() => setChannel(id)}><span>#</span>{label}{count && <i>{count}</i>}</button>)}<div className="community-side-label direct-label">DIRECT MESSAGES <button title="New message"><SquarePen size={14} /></button></div>{[['AO', 'Amina Bello', 'lilac'], ['DO', 'David Okafor', 'peach']].map(([initials, name, tone]) => <button className="dm-link" key={name}><Avatar initials={initials} tone={tone} size="xs" online /><span>{name}<small>{name === 'Amina Bello' ? 'Typing…' : 'Last seen 2m ago'}</small></span></button>)}<div className="community-side-label room-label">STUDY ROOMS <span className="room-live-count">2 live</span></div><button className="room-link" onClick={() => { setJoinedRoom('CSC 301 Study Room'); joinCall('voice') }}><span className="room-icon"><Mic size={14} /></span><span><b>CSC 301 Study Room</b><small>4 studying together</small></span><span className="room-signal"><i /><i /><i /></span></button><button className="room-link" onClick={() => { setJoinedRoom('Project Collaborators'); joinCall('video') }}><span className="room-icon room-icon-video"><Video size={14} /></span><span><b>Project Collaborators</b><small>3 in a video room</small></span><span className="room-signal"><i /><i /><i /></span></button><button className="create-room" onClick={() => setToast('New study room created')}><Plus size={14} /> Create a study room</button></aside>
-      <section className="chat-main"><header className="chat-header"><div><span className="chat-channel-hash">#</span><div><h2>{channel.replaceAll('-', ' ')}</h2><small>CSC 301 · 38 members</small></div></div><div className="chat-header-actions"><div className="online-avatars"><Avatar initials="AB" tone="lilac" size="xs" /><Avatar initials="DO" tone="peach" size="xs" /><Avatar initials="FO" tone="amber" size="xs" /></div><button className="icon-button" title="Voice call" onClick={() => joinCall('voice')}><Headphones size={17} /></button><button className="icon-button" title="Video call" onClick={() => joinCall('video')}><Video size={17} /></button><button className="icon-button" title="Channel options"><MoreHorizontal size={18} /></button></div></header>
-        <div className="chat-date"><span /> <small>TODAY, MAY 15</small> <span /></div>
-        <div className="message-list">{messages.map(message => <article className="message-row" key={message.id}><Avatar initials={message.initials} tone={message.color} size="sm" /><div className="message-content"><div><b>{message.name}</b><small>{message.time}</small></div><p>{message.text}</p>{message.id === 1 && <button className="attachment-card" onClick={() => setToast('Opening attached lecture notes')}><span><FileText size={17} /></span><span><b>CSC301_week6_notes.pdf</b><small>PDF · 2.4 MB</small></span><ArrowDownToLine size={15} /></button>}<button className="reply-link" onClick={() => setDraft(`@${message.name.split(' ')[0]} `)}><MessageCircle size={13} /> Reply</button></div></article>)}</div>
-        <form className="message-composer" onSubmit={sendMessage}><button type="button" className="icon-button" title="Attach a file" onClick={() => setToast('File attachments are ready to add')}><Paperclip size={17} /></button><input value={draft} onChange={event => setDraft(event.target.value)} placeholder={`Message #${channel.replaceAll('-', '-')}`} /><button type="button" className="icon-button" title="Add emoji" onClick={() => setDraft(current => current + ' 🙌')}><Smile size={17} /></button><button className="send-message-button" type="submit" aria-label="Send message"><Send size={16} /></button></form>
+  const [search, setSearch] = useState('')
+  const [loadingMessages, setLoadingMessages] = useState(true)
+  const [sending, setSending] = useState(false)
+  const [messageError, setMessageError] = useState('')
+  const messageListRef = useRef(null)
+  const visibleMessages = messages.filter(message => (
+    `${message.name} ${message.text}`.toLowerCase().includes(search.toLowerCase())
+  ))
+
+  useEffect(() => {
+    if (messageListRef.current) messageListRef.current.scrollTop = messageListRef.current.scrollHeight
+  }, [visibleMessages.length, channel])
+
+  useEffect(() => {
+    let active = true
+    const supabase = getSupabaseClient()
+    setMessages([])
+    setLoadingMessages(true)
+    setMessageError('')
+
+    const channelSubscription = supabase
+      .channel(`community:${channel}`)
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'community_messages',
+        filter: `room_id=eq.${channel}`,
+      }, event => {
+        if (active) setMessages(current => mergeChatMessages(current, [formatChatMessage(event.new)]))
+      })
+      .subscribe(status => {
+        if (!active) return
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setMessageError('Live updates could not connect. Check the Supabase Realtime migration and try refreshing.')
+        }
+      })
+
+    const loadMessages = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('community_messages')
+          .select('id, author_name, author_initials, content, created_at')
+          .eq('room_id', channel)
+          .order('created_at', { ascending: false })
+          .limit(200)
+        if (error) throw error
+        if (active) setMessages(current => mergeChatMessages(current, (data || []).map(formatChatMessage)))
+      } catch (error) {
+        if (active) setMessageError(error instanceof Error ? error.message : 'Could not load community messages.')
+      } finally {
+        if (active) setLoadingMessages(false)
+      }
+    }
+
+    void loadMessages()
+    return () => {
+      active = false
+      void supabase.removeChannel(channelSubscription).then(result => {
+        if (result !== 'ok') console.error('Could not disconnect from the community channel:', result)
+      }, error => console.error('Could not disconnect from the community channel:', error))
+    }
+  }, [channel])
+
+  const sendMessage = async event => {
+    event.preventDefault()
+    const content = draft.trim()
+    if (!content || sending) return
+    if (!user?.profileId) {
+      setMessageError('Sign in with a UniCore account before sending messages.')
+      return
+    }
+    setSending(true)
+    setMessageError('')
+    try {
+      const { data, error } = await getSupabaseClient()
+        .from('community_messages')
+        .insert({ room_id: channel, author_id: user.profileId, content })
+        .select('id, author_name, author_initials, content, created_at')
+        .single()
+      if (error) throw error
+      setMessages(current => mergeChatMessages(current, [formatChatMessage(data)]))
+      setDraft('')
+    } catch (error) {
+      setMessageError(error instanceof Error ? error.message : 'Could not send this message.')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const joinVoiceRoom = (roomId, room) => setModal({ type: 'voice', roomId, room })
+  const channelTitle = communityChannels.find(([id]) => id === channel)?.[1] || channel
+  const todayLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date()).toUpperCase()
+
+  return <div className="page-content community-page">
+    <div className="page-title-row">
+      <div><p className="eyebrow">YOUR CAMPUS, YOUR PEOPLE</p><h1>Community</h1><p>Chat in real time and join a voice study room.</p></div>
+      <Button variant="primary" onClick={() => joinVoiceRoom('csc-301-study-room', 'CSC 301 Study Room')}><Headphones size={16} /> Join a study room</Button>
+    </div>
+    <div className="community-shell panel">
+      <aside className="community-sidebar">
+        <div className="community-search"><Search size={15} /><input aria-label="Search messages" placeholder="Search messages" value={search} onChange={event => setSearch(event.target.value)} /></div>
+        <div className="community-side-label">COURSE CHANNELS</div>
+        {communityChannels.map(([id, label]) => <button className={`channel-link ${channel === id ? 'channel-active' : ''}`} key={id} onClick={() => setChannel(id)}><span>#</span>{label}</button>)}
+        <div className="community-side-label room-label">VOICE ROOMS</div>
+        <button className="room-link" onClick={() => joinVoiceRoom('csc-301-study-room', 'CSC 301 Study Room')}><span className="room-icon"><Mic size={14} /></span><span><b>CSC 301 Study Room</b><small>Join voice chat</small></span></button>
+        <button className="room-link" onClick={() => joinVoiceRoom('project-collaborators', 'Project Collaborators')}><span className="room-icon"><Headphones size={14} /></span><span><b>Project Collaborators</b><small>Join voice chat</small></span></button>
+      </aside>
+      <section className="chat-main">
+        <header className="chat-header">
+          <div><span className="chat-channel-hash">#</span><div><h2>{channelTitle}</h2><small>Messages are shared live</small></div></div>
+          <div className="chat-header-actions"><button className="icon-button" title="Join channel voice chat" aria-label="Join channel voice chat" onClick={() => joinVoiceRoom(channel, `${channelTitle} Voice`)}><Headphones size={17} /></button></div>
+        </header>
+        <div className="chat-date"><span /> <small>{todayLabel}</small> <span /></div>
+        <div className="message-list" aria-live="polite" ref={messageListRef}>
+          {loadingMessages && <p className="chat-state-message">Loading messages…</p>}
+          {!loadingMessages && visibleMessages.length === 0 && <p className="chat-state-message">{search ? 'No messages match your search.' : 'No messages yet. Start the conversation.'}</p>}
+          {visibleMessages.map(message => <article className="message-row" key={message.id}>
+            <Avatar initials={message.initials} tone={message.color} size="sm" />
+            <div className="message-content"><div><b>{message.name}</b><small>{message.time}</small></div><p>{message.text}</p>
+              <button className="reply-link" onClick={() => setDraft(`@${message.name.split(' ')[0]} `)}><MessageCircle size={13} /> Reply</button>
+            </div>
+          </article>)}
+        </div>
+        {messageError && <p className="auth-error auth-form-error community-error" role="alert">{messageError}</p>}
+        <form className="message-composer" onSubmit={sendMessage}>
+          <input value={draft} maxLength={2000} onChange={event => setDraft(event.target.value)} placeholder={`Message ${channelTitle}`} aria-label={`Message ${channelTitle}`} />
+          <button type="button" className="icon-button" title="Add emoji" aria-label="Add emoji" onClick={() => setDraft(current => `${current}🙌`)}><Smile size={17} /></button>
+          <button className="send-message-button" type="submit" aria-label="Send message" disabled={sending || !draft.trim()}>{sending ? '…' : <Send size={16} />}</button>
+        </form>
         <div className="chat-footer-tip"><ShieldCheck size={13} /> Be kind. Keep it helpful. This is your campus community.</div>
       </section>
-    </div>{toast && <div className="toast"><Check size={14} />{toast}</div>}
+    </div>
   </div>
 }
 
 function WalletPage({ setModal }) {
   const [copied, setCopied] = useState(false)
   const [tab, setTab] = useState('Referrals')
-  const copyLink = async () => { try { await navigator.clipboard.writeText('https://campuslive.edu.ng/join?ref=TUNDE26') } catch { /* Clipboard may be unavailable in preview environments. */ } setCopied(true); setTimeout(() => setCopied(false), 2000) }
-  return <div className="page-content"><div className="page-title-row"><div><p className="eyebrow">YOUR CAMPUSLIVE ACCOUNT</p><h1>Plans & rewards</h1><p>Keep learning, and bring your friends along.</p></div><span className="plan-status"><i /> PLAN ACTIVE</span></div>
-    <div className="wallet-overview"><section className="subscription-card"><div className="sub-card-top"><span className="sub-plan-icon"><GraduationCap size={19} /></span><span className="active-pill"><i /> ACTIVE</span></div><span className="sub-eyebrow">YOUR CURRENT PLAN</span><h2>CampusLive Plus</h2><p>Everything you need to stay ahead this semester.</p><div className="price-line"><b>₦1,500</b><span>/ month</span></div><div className="sub-renewal"><CalendarDays size={15} /><span>Renews on <b>June 15, 2025</b></span></div><div className="sub-features"><span><Check size={14} /> Unlimited live classes & replays</span><span><Check size={14} /> Downloadable lecture slides</span><span><Check size={14} /> Study rooms & campus community</span></div><Button variant="white" onClick={() => setModal({ type: 'checkout' })}>Manage subscription <ArrowRight size={15} /></Button><span className="secure-note"><ShieldCheck size={13} /> Secure checkout powered by Paystack</span></section>
-      <section className="referral-card"><div className="referral-heading"><div><span className="referral-icon"><Sparkles size={17} /></span><span><b>Share the good stuff</b><small>Great things are better together</small></span></div><span className="referral-reward">₦500 <small>per friend</small></span></div><div className="referral-link-wrap"><label>Your personal invite link</label><div className="referral-link"><span>campuslive.edu.ng/join?ref=<b>TUNDE26</b></span><button onClick={copyLink}>{copied ? <><Check size={14} /> Copied!</> : <><Copy size={14} /> Copy link</>}</button></div></div><div className="milestone-head"><span>Free month milestone</span><b>2 <small>/ 3 friends</small></b></div><div className="milestone-track"><i style={{ width: '66.66%' }} /></div><p className="milestone-copy"><span>Invite 3 paying students</span> and get <b>1 month free</b> <span>· 1 more to go!</span></p><div className="wallet-balance"><div><span className="wallet-icon"><Wallet size={16} /></span><span><small>REFERRAL WALLET</small><b>₦1,000.00</b></span></div><span className="balance-earned"><ArrowRight size={13} /> Earned from 2 friends</span></div></section>
+  const copyLink = async () => { try { await navigator.clipboard.writeText('https://unicore.edu.ng/join?ref=TUNDE26') } catch { /* Clipboard may be unavailable in preview environments. */ } setCopied(true); setTimeout(() => setCopied(false), 2000) }
+  return <div className="page-content"><div className="page-title-row"><div><p className="eyebrow">YOUR UNICORE ACCOUNT</p><h1>Plans & rewards</h1><p>Keep learning, and bring your friends along.</p></div><span className="plan-status"><i /> PLAN ACTIVE</span></div>
+    <div className="wallet-overview"><section className="subscription-card"><div className="sub-card-top"><span className="sub-plan-icon"><GraduationCap size={19} /></span><span className="active-pill"><i /> ACTIVE</span></div><span className="sub-eyebrow">YOUR CURRENT PLAN</span><h2>UniCore Plus</h2><p>Everything you need to stay ahead this semester.</p><div className="price-line"><b>₦1,500</b><span>/ month</span></div><div className="sub-renewal"><CalendarDays size={15} /><span>Renews on <b>June 15, 2025</b></span></div><div className="sub-features"><span><Check size={14} /> Unlimited live classes & replays</span><span><Check size={14} /> Downloadable lecture slides</span><span><Check size={14} /> Study rooms & campus community</span></div><Button variant="white" onClick={() => setModal({ type: 'checkout' })}>Manage subscription <ArrowRight size={15} /></Button><span className="secure-note"><ShieldCheck size={13} /> Secure checkout powered by Paystack</span></section>
+      <section className="referral-card"><div className="referral-heading"><div><span className="referral-icon"><Sparkles size={17} /></span><span><b>Share the good stuff</b><small>Great things are better together</small></span></div><span className="referral-reward">₦500 <small>per friend</small></span></div><div className="referral-link-wrap"><label>Your personal invite link</label><div className="referral-link"><span>unicore.edu.ng/join?ref=<b>TUNDE26</b></span><button onClick={copyLink}>{copied ? <><Check size={14} /> Copied!</> : <><Copy size={14} /> Copy link</>}</button></div></div><div className="milestone-head"><span>Free month milestone</span><b>2 <small>/ 3 friends</small></b></div><div className="milestone-track"><i style={{ width: '66.66%' }} /></div><p className="milestone-copy"><span>Invite 3 paying students</span> and get <b>1 month free</b> <span>· 1 more to go!</span></p><div className="wallet-balance"><div><span className="wallet-icon"><Wallet size={16} /></span><span><small>REFERRAL WALLET</small><b>₦1,000.00</b></span></div><span className="balance-earned"><ArrowRight size={13} /> Earned from 2 friends</span></div></section>
     </div>
     <section className="panel referrals-table-panel"><div className="panel-heading"><div><h2>Your referrals</h2><p>Follow your invites all the way to rewards.</p></div><div className="table-tabs">{['Referrals', 'Transactions'].map(item => <button className={tab === item ? 'table-tab-active' : ''} key={item} onClick={() => setTab(item)}>{item}</button>)}</div></div>{tab === 'Referrals' ? <div className="table-scroll"><table><thead><tr><th>FRIEND</th><th>DATE INVITED</th><th>STATUS</th><th>REWARD</th></tr></thead><tbody><tr><td><span className="table-person"><Avatar initials="EO" tone="peach" size="xs" /><b>Emeka Okoye</b></span></td><td>May 08, 2025</td><td><span className="referral-subscribed"><CheckCircleIcon /> Subscribed</span></td><td className="reward-amount">+₦500</td></tr><tr><td><span className="table-person"><Avatar initials="BA" tone="lilac" size="xs" /><b>Bola Adeyemi</b></span></td><td>May 10, 2025</td><td><span className="referral-subscribed"><CheckCircleIcon /> Subscribed</span></td><td className="reward-amount">+₦500</td></tr><tr><td><span className="table-person"><Avatar initials="CN" tone="green" size="xs" /><b>Chika Nwosu</b></span></td><td>May 14, 2025</td><td><span className="referral-pending"><Clock3 size={12} /> Pending signup</span></td><td className="reward-pending">—</td></tr></tbody></table></div> : <div className="transaction-row"><span className="transaction-icon"><Users size={16} /></span><span><b>Friend subscribed — Emeka Okoye</b><small>May 08, 2025 · Referral reward</small></span><strong>+ ₦500</strong></div>}</section>
     <div className="wallet-footnote"><ShieldCheck size={15} /> Your subscription helps keep campus learning accessible to everyone. <button onClick={() => setModal({ type: 'checkout' })}>Billing help</button></div>
@@ -507,10 +646,10 @@ function CheckCircleIcon() { return <Check size={12} /> }
 function ProfilePage({ role, setRole, user, demoMode }) {
   const profile = user || roleDetails[role]
   const [saved, setSaved] = useState(false)
-  return <div className="page-content"><div className="page-title-row"><div><p className="eyebrow">MAKE CAMPUSLIVE YOURS</p><h1>Profile & settings</h1><p>Manage your campus identity and preferences.</p></div><Button variant="secondary" onClick={() => setSaved(true)}>{saved ? <><Check size={15} /> Saved</> : <><CheckCheck size={15} /> Save changes</>}</Button></div>
-    <div className="profile-layout"><div className="profile-main"><section className="panel identity-card"><div className="identity-banner"><span className="identity-pattern">✳</span><Avatar initials={profile.initials} tone={role === 'Lecturer' ? 'violet' : role === 'Course Rep' ? 'amber' : 'lilac'} size="xl" /></div><div className="identity-info"><div><h2>{profile.name}</h2><p>{profile.title}</p></div><span className="verified-profile"><ShieldCheck size={14} /> {demoMode ? 'Demo profile' : 'Email confirmed'}</span></div><div className="identity-fields"><div><span>{role === 'Admin' ? 'EMAIL ADDRESS' : role === 'Lecturer' ? 'STAFF ID' : 'MATRIC NUMBER'}</span><b>{profile.id || '—'}</b></div><div><span>DEPARTMENT</span><b>{profile.department || '—'}</b></div><div><span>FACULTY</span><b>{profile.faculty || '—'}</b></div><div><span>LEVEL</span><b>{profile.level || (role === 'Lecturer' ? 'Academic staff' : '—')}</b></div><div><span>SUBSCRIPTION</span><b className="profile-subscription"><i /> CampusLive Plus · Active</b></div><div><span>CAMPUS</span><b>LAUTECH, Ogbomoso</b></div></div></section>
+  return <div className="page-content"><div className="page-title-row"><div><p className="eyebrow">MAKE UNICORE YOURS</p><h1>Profile & settings</h1><p>Manage your campus identity and preferences.</p></div><Button variant="secondary" onClick={() => setSaved(true)}>{saved ? <><Check size={15} /> Saved</> : <><CheckCheck size={15} /> Save changes</>}</Button></div>
+    <div className="profile-layout"><div className="profile-main"><section className="panel identity-card"><div className="identity-banner"><span className="identity-pattern">✳</span><Avatar initials={profile.initials} tone={role === 'Lecturer' ? 'violet' : role === 'Course Rep' ? 'amber' : 'lilac'} size="xl" /></div><div className="identity-info"><div><h2>{profile.name}</h2><p>{profile.title}</p></div><span className="verified-profile"><ShieldCheck size={14} /> {demoMode ? 'Demo profile' : 'Email confirmed'}</span></div><div className="identity-fields"><div><span>{role === 'Admin' ? 'EMAIL ADDRESS' : role === 'Lecturer' ? 'STAFF ID' : 'MATRIC NUMBER'}</span><b>{profile.id || '—'}</b></div><div><span>DEPARTMENT</span><b>{profile.department || '—'}</b></div><div><span>FACULTY</span><b>{profile.faculty || '—'}</b></div><div><span>LEVEL</span><b>{profile.level || (role === 'Lecturer' ? 'Academic staff' : '—')}</b></div><div><span>SUBSCRIPTION</span><b className="profile-subscription"><i /> UniCore Plus · Active</b></div><div><span>CAMPUS</span><b>LAUTECH, Ogbomoso</b></div></div></section>
       <section className="panel academic-badges"><div className="panel-heading"><div><h2>Academic badges</h2><p>A little recognition for showing up.</p></div><span className="badge-count">3 EARNED</span></div><div className="badge-grid"><div><span className="badge-medal medal-blue"><GraduationCap size={21} /></span><b>Early Bird</b><small>Joined 5 live lectures</small></div><div><span className="badge-medal medal-gold"><Flame size={21} /></span><b>On a Roll</b><small>4-day learning streak</small></div><div><span className="badge-medal medal-green"><Users size={21} /></span><b>Campus Connector</b><small>Referred 2 friends</small></div><div className="badge-locked"><span className="badge-medal medal-locked"><Sparkles size={21} /></span><b>Top Contributor</b><small>Ask 10 great questions</small></div></div></section>
-    </div><aside className="profile-aside"><section className="panel settings-card"><h3>Account settings</h3><button><span><Bell size={16} /><b>Notifications</b></span><span className="setting-enabled">On <ChevronRight size={14} /></span></button><button><span><ShieldCheck size={16} /><b>Privacy & security</b></span><ChevronRight size={14} /></button><button><span><Wallet size={16} /><b>Billing & subscription</b></span><ChevronRight size={14} /></button><button><span><CircleHelp size={16} /><b>Help & support</b></span><ChevronRight size={14} /></button></section>{demoMode && <section className="panel role-preview-card"><span className="role-preview-icon"><Activity size={17} /></span><h3>Role preview</h3><p>Explore CampusLive from a different campus perspective.</p><select aria-label="Preview role" value={role} onChange={event => setRole(event.target.value)}>{roles.map(item => <option key={item}>{item}</option>)}</select><small>Changes are only applied in this preview.</small></section>}</aside></div>
+    </div><aside className="profile-aside"><section className="panel settings-card"><h3>Account settings</h3><button><span><Bell size={16} /><b>Notifications</b></span><span className="setting-enabled">On <ChevronRight size={14} /></span></button><button><span><ShieldCheck size={16} /><b>Privacy & security</b></span><ChevronRight size={14} /></button><button><span><Wallet size={16} /><b>Billing & subscription</b></span><ChevronRight size={14} /></button><button><span><CircleHelp size={16} /><b>Help & support</b></span><ChevronRight size={14} /></button></section>{demoMode && <section className="panel role-preview-card"><span className="role-preview-icon"><Activity size={17} /></span><h3>Role preview</h3><p>Explore UniCore from a different campus perspective.</p><select aria-label="Preview role" value={role} onChange={event => setRole(event.target.value)}>{roles.map(item => <option key={item}>{item}</option>)}</select><small>Changes are only applied in this preview.</small></section>}</aside></div>
   </div>
 }
 
@@ -638,8 +777,8 @@ function PostModal({ close, onPublish }) {
 
 function CheckoutModal({ close }) {
   const [paid, setPaid] = useState(false)
-  return <Modal title={paid ? 'You’re all set!' : 'Renew CampusLive Plus'} subtitle={paid ? 'Your learning never skips a beat.' : 'Review your subscription and confirm your renewal.'} onClose={close}>
-    {paid ? <div className="payment-success"><span><Check size={23} /></span><b>Subscription renewed</b><p>Your next renewal date is June 15, 2025.</p><Button variant="primary" onClick={close}>Back to my plan</Button></div> : <div className="checkout-content"><div className="checkout-plan"><span className="checkout-icon"><GraduationCap size={19} /></span><span><b>CampusLive Plus</b><small>Monthly subscription</small></span><strong>₦1,500</strong></div><div className="checkout-line"><span>Monthly plan</span><b>₦1,500</b></div><div className="checkout-line"><span>VAT</span><b>Included</b></div><div className="checkout-total"><span>Total today</span><b>₦1,500</b></div><div className="paystack-note"><ShieldCheck size={16} /><span><b>Secure payment with Paystack</b><small>Card, bank transfer, or USSD</small></span></div><Button variant="primary" className="checkout-submit" onClick={() => setPaid(true)}>Continue to payment <ArrowRight size={15} /></Button><p className="checkout-disclaimer">This is a demo checkout. No payment will be charged.</p></div>}
+  return <Modal title={paid ? 'You’re all set!' : 'Renew UniCore Plus'} subtitle={paid ? 'Your learning never skips a beat.' : 'Review your subscription and confirm your renewal.'} onClose={close}>
+    {paid ? <div className="payment-success"><span><Check size={23} /></span><b>Subscription renewed</b><p>Your next renewal date is June 15, 2025.</p><Button variant="primary" onClick={close}>Back to my plan</Button></div> : <div className="checkout-content"><div className="checkout-plan"><span className="checkout-icon"><GraduationCap size={19} /></span><span><b>UniCore Plus</b><small>Monthly subscription</small></span><strong>₦1,500</strong></div><div className="checkout-line"><span>Monthly plan</span><b>₦1,500</b></div><div className="checkout-line"><span>VAT</span><b>Included</b></div><div className="checkout-total"><span>Total today</span><b>₦1,500</b></div><div className="paystack-note"><ShieldCheck size={16} /><span><b>Secure payment with Paystack</b><small>Card, bank transfer, or USSD</small></span></div><Button variant="primary" className="checkout-submit" onClick={() => setPaid(true)}>Continue to payment <ArrowRight size={15} /></Button><p className="checkout-disclaimer">This is a demo checkout. No payment will be charged.</p></div>}
   </Modal>
 }
 
@@ -647,15 +786,15 @@ function LandingPage({ onAuth }) {
   const [menuOpen, setMenuOpen] = useState(false)
   return <div className="landing-page">
     <header className="landing-header">
-      <a className="landing-brand" href="#home" aria-label="CampusLive home"><span className="brand-mark"><Activity size={20} strokeWidth={2.7} /></span><span>campus<span>live</span></span></a>
+      <a className="landing-brand" href="#home" aria-label="UniCore home"><span className="brand-mark"><Activity size={20} strokeWidth={2.7} /></span><span>UniCore</span></a>
       <button className="landing-mobile-menu" aria-label="Toggle menu" onClick={() => setMenuOpen(!menuOpen)}><Menu size={19} /></button>
       <nav className={`landing-nav ${menuOpen ? 'landing-nav-open' : ''}`} aria-label="Landing page navigation">
-        <a href="#features" onClick={() => setMenuOpen(false)}>Explore CampusLive</a>
+        <a href="#features" onClick={() => setMenuOpen(false)}>Explore UniCore</a>
         <a href="#how-it-works" onClick={() => setMenuOpen(false)}>How it works</a>
         <a href="#community" onClick={() => setMenuOpen(false)}>Campus community</a>
         <button className="landing-mobile-login" onClick={() => { setMenuOpen(false); onAuth('Sign in') }}>Sign in</button>
       </nav>
-      <div className="landing-header-actions"><button className="landing-login" onClick={() => onAuth('Sign in')}>Sign in</button><button className="landing-join" onClick={() => onAuth('Sign up')}>Join CampusLive <ArrowRight size={15} /></button></div>
+      <div className="landing-header-actions"><button className="landing-login" onClick={() => onAuth('Sign in')}>Sign in</button><button className="landing-join" onClick={() => onAuth('Sign up')}>Join UniCore <ArrowRight size={15} /></button></div>
     </header>
 
     <main>
@@ -667,7 +806,7 @@ function LandingPage({ onAuth }) {
           <div className="landing-hero-actions"><button className="landing-cta" onClick={() => onAuth('Sign up')}>Get started for free <ArrowRight size={16} /></button></div>
           <div className="landing-social-proof"><div className="landing-avatar-stack"><Avatar initials="AB" tone="lilac" size="xs" /><Avatar initials="FO" tone="amber" size="xs" /><Avatar initials="DO" tone="peach" size="xs" /><Avatar initials="TO" tone="green" size="xs" /></div><span><b>Built for your campus life</b><small>Learning is better when we do it together.</small></span></div>
         </div>
-        <div className="landing-hero-art" aria-label="CampusLive classroom preview">
+        <div className="landing-hero-art" aria-label="UniCore classroom preview">
           <div className="hero-glow" />
           <div className="hero-decoration hero-decoration-one" /><div className="hero-decoration hero-decoration-two" />
           <div className="landing-live-card"><div className="landing-video-preview"><div className="landing-video-top"><span><i /> LIVE LECTURE</span><span><Users size={12} /> 248</span></div><div className="landing-board"><small>CSC 301 · TODAY’S TOPIC</small><b>Data structures<br />made simple.</b><div><i /><i /><i /></div></div><div className="landing-video-bottom"><Avatar initials="KA" tone="violet" size="xs" /><span><b>Dr. Kemi Adebayo</b><small>Data Structures & Algorithms</small></span><span className="landing-play"><Play size={15} fill="currentColor" /></span></div></div>
@@ -678,10 +817,10 @@ function LandingPage({ onAuth }) {
         </div>
       </section>
 
-      <section className="landing-trust-strip" aria-label="CampusLive highlights"><div><span><Users size={17} /></span><b>Your whole campus, connected</b></div><i /><div><span><Radio size={17} /></span><b>Classes that meet you anywhere</b></div><i /><div><span><ShieldCheck size={17} /></span><b>Made for verified campus life</b></div></section>
+      <section className="landing-trust-strip" aria-label="UniCore highlights"><div><span><Users size={17} /></span><b>Your whole campus, connected</b></div><i /><div><span><Radio size={17} /></span><b>Classes that meet you anywhere</b></div><i /><div><span><ShieldCheck size={17} /></span><b>Made for verified campus life</b></div></section>
 
       <section className="landing-features" id="features">
-        <div className="landing-section-heading"><span className="landing-kicker">MORE THAN A CLASSROOM</span><h2>Everything campus life needs.<br /><span>All in one place.</span></h2><p>From the lecture hall to your late-night study group, CampusLive keeps your campus within reach.</p></div>
+        <div className="landing-section-heading"><span className="landing-kicker">MORE THAN A CLASSROOM</span><h2>Everything campus life needs.<br /><span>All in one place.</span></h2><p>From the lecture hall to your late-night study group, UniCore keeps your campus within reach.</p></div>
         <div className="landing-feature-grid">
           <article className="landing-feature-card feature-live"><span className="feature-icon"><Radio size={18} /></span><span className="feature-live-label"><i /> LIVE, TOGETHER</span><h3>Be there, even when you can’t.</h3><p>Join interactive live lectures, ask questions, and catch key moments without missing a beat.</p><div className="feature-wave"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></div></article>
           <article className="landing-feature-card feature-replays"><span className="feature-icon"><Play size={18} /></span><span className="feature-mini-tag">YOUR TIME, YOUR PACE</span><h3>Rewind the “aha!” moments.</h3><p>Revisit recorded classes, find the important bits, and keep your lecture slides close.</p><div className="feature-progress"><span><b>CSC 301 · Week 6</b><small>Tree traversal</small></span><i><em /></i><small>68%</small></div></article>
@@ -694,18 +833,10 @@ function LandingPage({ onAuth }) {
         <div className="landing-notice-card"><div className="landing-notice-top"><span><Bell size={15} /></span><div><b>Campus notices</b><small>Updates for your courses</small></div><span className="landing-notice-count">2 new</span></div><article><span className="notice-priority priority-urgent">URGENT</span><b>CSC 301 venue change</b><p>New ICT Centre, Room 14 · Today, 2:00 PM</p></article><article><span className="notice-priority priority-assignment">ASSIGNMENT</span><b>Database Systems assignment</b><p>Submit your ER diagram before Friday.</p></article><div className="landing-notice-footer"><ShieldCheck size={14} /> Official updates from your campus community</div></div>
       </section>
 
-      <section className="landing-final-cta"><div className="landing-final-icon"><Sparkles size={20} /></div><span className="landing-kicker">YOUR NEXT SEMESTER STARTS HERE</span><h2>Make campus feel a little closer.</h2><p>Join your classmates on CampusLive. It’s free to get started.</p><button className="landing-cta" onClick={() => onAuth('Sign up')}>Join your campus <ArrowRight size={16} /></button><small>No payment required to create your account.</small></section>
+      <section className="landing-final-cta"><div className="landing-final-icon"><Sparkles size={20} /></div><span className="landing-kicker">YOUR NEXT SEMESTER STARTS HERE</span><h2>Make campus feel a little closer.</h2><p>Join your classmates on UniCore. It’s free to get started.</p><button className="landing-cta" onClick={() => onAuth('Sign up')}>Join your campus <ArrowRight size={16} /></button><small>No payment required to create your account.</small></section>
     </main>
-    <footer className="landing-footer"><a className="landing-brand" href="#home"><span className="brand-mark"><Activity size={18} /></span><span>campus<span>live</span></span></a><span>Made for campus life at LAUTECH, Ogbomoso.</span><small>© 2026 CampusLive</small></footer>
+    <footer className="landing-footer"><a className="landing-brand" href="#home"><span className="brand-mark"><Activity size={18} /></span><span>UniCore</span></a><span>Made for campus life at LAUTECH, Ogbomoso.</span><small>© 2026 UniCore</small></footer>
   </div>
-}
-
-function CallModal({ close, callType, room }) {
-  const [micOn, setMicOn] = useState(true)
-  const [cameraOn, setCameraOn] = useState(callType === 'video')
-  const [sharing, setSharing] = useState(false)
-  const [elapsed, setElapsed] = useState('00:18')
-  return <Modal wide title="" onClose={close}><div className="call-modal-content"><div className="call-topline"><span className="call-live-indicator"><i /> IN THE ROOM</span><span className="call-encrypted"><ShieldCheck size={13} /> End-to-end encrypted</span></div><h2>{room || 'CSC 301 Study Room'}</h2><p>Studying together · 4 participants</p><div className="call-grid">{[['TO', 'You', 'lilac'], ['AB', 'Amina Bello', 'peach'], ['DO', 'David Okafor', 'green'], ['FO', 'Favour Oladipo', 'amber']].map(([initials, name, tone], index) => <div className={`call-person ${index === 0 && !cameraOn ? 'camera-off' : ''}`} key={name}>{index === 0 && cameraOn ? <div className="camera-preview"><Avatar initials={initials} tone={tone} size="lg" /></div> : <Avatar initials={initials} tone={tone} size="lg" />}<span>{index === 0 && !micOn && <MicOff size={12} />}{name}</span></div>)}</div><div className="call-controls"><span className="call-duration"><i /> {elapsed}</span><button className={`call-control ${!micOn ? 'control-off' : ''}`} onClick={() => setMicOn(!micOn)} title={micOn ? 'Mute microphone' : 'Unmute microphone'}>{micOn ? <Mic size={18} /> : <MicOff size={18} />}<small>{micOn ? 'Mute' : 'Unmute'}</small></button><button className={`call-control ${!cameraOn ? 'control-off' : ''}`} onClick={() => setCameraOn(!cameraOn)} title="Toggle camera">{cameraOn ? <Video size={18} /> : <VideoOff size={18} />}<small>Camera</small></button><button className={`call-control ${sharing ? 'control-sharing' : ''}`} onClick={() => setSharing(!sharing)} title="Share screen"><Share2 size={18} /><small>{sharing ? 'Sharing' : 'Share'}</small></button><button className="leave-call" onClick={close}><LogOut size={17} /><small>Leave</small></button><span className="call-participants"><Users size={15} /> 4</span></div></div></Modal>
 }
 
 function StudioModal({ close }) {
@@ -811,9 +942,9 @@ export default function App() {
     setHasEntered(false)
     setActive('overview')
     try {
-      sessionStorage.removeItem('campuslive-demo')
-      sessionStorage.removeItem('campuslive-demo-role')
-      sessionStorage.removeItem('campuslive-active-page')
+      sessionStorage.removeItem('unicore-demo')
+      sessionStorage.removeItem('unicore-demo-role')
+      sessionStorage.removeItem('unicore-active-page')
     } catch (error) {
       console.error('Could not clear the saved dashboard state:', error)
     }
@@ -830,11 +961,11 @@ export default function App() {
     setActive(getSavedActivePage(nextRole))
     try {
       if (isDemo) {
-        sessionStorage.setItem('campuslive-demo', 'true')
-        sessionStorage.setItem('campuslive-demo-role', nextRole)
+        sessionStorage.setItem('unicore-demo', 'true')
+        sessionStorage.setItem('unicore-demo-role', nextRole)
       } else {
-        sessionStorage.removeItem('campuslive-demo')
-        sessionStorage.removeItem('campuslive-demo-role')
+        sessionStorage.removeItem('unicore-demo')
+        sessionStorage.removeItem('unicore-demo-role')
       }
     } catch (error) {
       console.error('Could not save the dashboard session:', error)
@@ -845,7 +976,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      sessionStorage.setItem('campuslive-active-page', active)
+      sessionStorage.setItem('unicore-active-page', active)
     } catch (error) {
       console.error('Could not save the current dashboard page:', error)
     }
@@ -854,7 +985,7 @@ export default function App() {
   useEffect(() => {
     if (!demoMode) return
     try {
-      sessionStorage.setItem('campuslive-demo-role', role)
+      sessionStorage.setItem('unicore-demo-role', role)
     } catch (error) {
       console.error('Could not save the demo role:', error)
     }
@@ -884,21 +1015,21 @@ export default function App() {
     return () => { active = false }
   }, [])
   return <div className="app-shell">
-    {sessionRestoring && !hasEntered ? <div className="session-loading" role="status">Restoring your CampusLive session…</div> : hasEntered ? <>
+    {sessionRestoring && !hasEntered ? <div className="session-loading" role="status">Restoring your UniCore session…</div> : hasEntered ? <>
       <Sidebar active={active} setActive={setActive} role={role} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} onSignOut={returnToLanding} />
       <div className="app-main"><Topbar role={role} setRole={setRole} user={user} demoMode={demoMode} setMobileOpen={setMobileOpen} setActive={setActive} onSignOut={returnToLanding} />
         {active === 'overview' && <Overview user={user} setActive={setActive} role={role} />}
         {active === 'live' && <LiveClassroom role={role} setModal={setModal} setActive={setActive} />}
         {active === 'replays' && <ReplayHub setActive={setActive} role={role} />}
         {active === 'updates' && <UpdatesFeed role={role} setModal={setModal} />}
-        {active === 'community' && <CommunityHub role={role} setModal={setModal} />}
+        {active === 'community' && <CommunityHub user={currentUser} setModal={setModal} />}
         {active === 'wallet' && <WalletPage setModal={setModal} />}
         {active === 'profile' && <ProfilePage role={role} setRole={setRole} user={user} demoMode={demoMode} />}
         {active === 'admin' && role === 'Admin' && <AdminPage />}
       </div>
       {modal?.type === 'post' && <PostModal close={() => setModal(null)} onPublish={modal.onPublish} />}
       {modal?.type === 'checkout' && <CheckoutModal close={() => setModal(null)} />}
-      {modal?.type === 'call' && <CallModal close={() => { modal.onLeave?.() }} callType={modal.callType} room={modal.room} />}
+      {modal?.type === 'voice' && <Modal wide title="" onClose={() => setModal(null)}><VoiceRoom key={modal.roomId} roomId={modal.roomId} room={modal.room} user={currentUser} onLeave={() => setModal(null)} /></Modal>}
       {modal?.type === 'studio' && <StudioModal close={() => setModal(null)} />}
       {role === 'Lecturer' && active === 'overview' && <button className="floating-studio" onClick={() => setModal({ type: 'studio' })}><Radio size={16} /> Go live <span><Plus size={13} /></span></button>}
     </> : authOpen ? <AuthPage initialMode={authMode} onClose={() => setAuthOpen(false)} onAuthenticated={enterDashboard} /> : <LandingPage onAuth={openAuth} />}

@@ -1,6 +1,6 @@
 do $$
 declare
-  target_email text := lower('replace-with-confirmed-admin-email@example.com');
+  target_email text := lower('umarayomide800@gmail.com');
   updated_profiles integer;
 begin
   update public.profiles as profile
