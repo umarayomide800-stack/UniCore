@@ -524,10 +524,18 @@ function CommunityHub({ user, setModal }) {
       }, event => {
         if (active) setMessages(current => mergeChatMessages(current, [formatChatMessage(event.new)]))
       })
-      .subscribe(status => {
+      .subscribe((status, error) => {
         if (!active) return
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          setMessageError('Live updates could not connect. Check the Supabase Realtime migration and try refreshing.')
+          const detail = error instanceof Error
+            ? error.message
+            : typeof error === 'string'
+              ? error
+              : ''
+          console.error('Supabase community realtime subscription failed:', status, error)
+          setMessageError(detail
+            ? `Live updates failed (${status}): ${detail}`
+            : `Live updates failed (${status}). Check Supabase Realtime settings and refresh.`)
         }
       })
 
