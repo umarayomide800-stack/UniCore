@@ -7,7 +7,7 @@ import {
   Activity, ArrowDownToLine, ArrowLeft, ArrowRight, Bell, Bookmark, CalendarDays,
   Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3,
   Copy, Download, FileText, Flame, GraduationCap, Headphones, Heart, Home, Info,
-  LogOut, Menu, MessageCircle, Mic, MoreHorizontal, Paperclip, Pin,
+  LogOut, Menu, MessageCircle, Mic, MicOff, MoreHorizontal, Paperclip, Pin,
   Pause, Play, Plus, Radio, Search, Send, Settings, Share2, ShieldCheck, Smile, Sparkles,
   ThumbsUp, Users, Video, Volume2, Wallet, Waves, X,
 } from 'lucide-react'
@@ -851,6 +851,7 @@ function StudioModal({ close }) {
   const [started, setStarted] = useState(false)
   const [course, setCourse] = useState('CSC 301 — Data Structures & Algorithms')
   const [cameraStream, setCameraStream] = useState(null)
+  const [micMuted, setMicMuted] = useState(false)
   const [cameraError, setCameraError] = useState('')
   const [requestingCamera, setRequestingCamera] = useState(false)
   const cameraStreamRef = useRef(null)
@@ -885,7 +886,10 @@ function StudioModal({ close }) {
     setCameraError('')
     setRequestingCamera(true)
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      })
       if (!mountedRef.current) {
         stream.getTracks().forEach(track => track.stop())
         return
@@ -907,14 +911,21 @@ function StudioModal({ close }) {
     }
   }
 
+  const toggleMicrophone = () => {
+    const nextMuted = !micMuted
+    cameraStreamRef.current?.getAudioTracks().forEach(track => { track.enabled = !nextMuted })
+    setMicMuted(nextMuted)
+  }
+
   return <Modal title={started ? 'You’re live!' : 'Broadcast studio'} subtitle={started ? 'Your students have been notified.' : 'Set up your class and get ready to go live.'} onClose={close}>
-    {started ? <div className="studio-live-state"><div className={`studio-preview ${cameraStream ? 'studio-preview-camera' : ''}`}>{cameraStream ? <video ref={attachCameraPreview} autoPlay playsInline muted /> : <Radio size={28} />}<span><i /> LIVE</span></div><p>CSC 301 · 0 students watching</p><Button variant="primary" onClick={close}><Check size={15} /> Continue to classroom</Button></div> : <div className="studio-form">
+    {started ? <div className="studio-live-state"><div className={`studio-preview ${cameraStream ? 'studio-preview-camera' : ''}`}>{cameraStream ? <video ref={attachCameraPreview} autoPlay playsInline muted /> : <Radio size={28} />}<span><i /> LIVE</span>{cameraStream && <div className="studio-live-controls"><button type="button" onClick={toggleMicrophone}>{micMuted ? <MicOff size={13} /> : <Mic size={13} />}{micMuted ? 'Unmute' : 'Mute'}</button></div>}</div><p>{course.split(' — ')[0]} · 0 students watching</p><Button variant="primary" onClick={close}><Check size={15} /> Continue to classroom</Button></div> : <div className="studio-form">
       <label>COURSE<select value={course} onChange={event => setCourse(event.target.value)}><option>CSC 301 — Data Structures & Algorithms</option><option>CSC 305 — Operating Systems I</option><option>GNS 202 — Peace & Conflict Resolution</option></select></label>
       <label>CLASS TITLE<input defaultValue="Week 6: Binary Trees & Traversal" /></label>
       <div className={`studio-preview ${cameraStream ? 'studio-preview-camera' : ''}`}>
         {cameraStream ? <video ref={attachCameraPreview} autoPlay playsInline muted /> : <span className="studio-camera-icon"><Video size={25} /></span>}
         <span role={cameraError ? 'alert' : undefined}>{cameraError || (cameraStream ? 'Camera is ready' : 'Camera preview')}</span>
         <button type="button" disabled={requestingCamera} onClick={toggleCamera}>{requestingCamera ? 'Enabling…' : cameraStream ? 'Disable camera' : 'Enable camera'}</button>
+        {cameraStream && <button className="studio-mic-button" type="button" onClick={toggleMicrophone}>{micMuted ? <MicOff size={12} /> : <Mic size={12} />}{micMuted ? 'Unmute mic' : 'Mute mic'}</button>}
       </div>
       <label className="notify-students"><input type="checkbox" defaultChecked /> Notify enrolled students when I go live</label>
       <Button variant="primary" className="auth-submit" onClick={() => setStarted(true)}><Radio size={15} /> Go live now</Button>

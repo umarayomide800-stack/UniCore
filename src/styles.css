@@ -389,6 +389,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .community-error { margin: 8px 14px 0; }
 .send-message-button:disabled { opacity: .5; cursor: not-allowed; }
 .voice-participants { min-height: 120px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 10px; padding: 16px 0; }
+.voice-participants.call-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.voice-participants .call-person { min-height: 150px; }
+.voice-participants .camera-preview { position: absolute; inset: 0; object-fit: cover; background: #101626; }
 .voice-participant { min-width: 100px; display: flex; flex-direction: column; align-items: center; gap: 7px; color: #58657a; font-size: 9px; text-align: center; }
 .voice-participant > span:last-child { display: flex; align-items: center; gap: 4px; }
 .voice-participant small { color: #cf5962; }
@@ -461,6 +464,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .studio-preview-camera video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .studio-form .studio-preview-camera > span { position: relative; z-index: 1; padding: 4px 7px; border-radius: 4px; background: #101626b8; }
 .studio-form .studio-preview-camera > button { position: absolute; z-index: 1; right: 9px; bottom: 9px; }
+.studio-form .studio-preview-camera > button.studio-mic-button { right: 115px; display: flex; align-items: center; gap: 4px; }
+.studio-live-controls { position: absolute; z-index: 2; right: 9px; bottom: 9px; }
+.studio-live-controls button { display: flex; align-items: center; gap: 5px; }
 .sidebar-scrim { display: none; }
 
 @keyframes pulse { 50% { opacity: .45; box-shadow: 0 0 0 5px #ffffff20; } }

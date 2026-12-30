@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { getSupabaseClient } from './lib/supabase.js'
-import { Headphones, LogOut, Mic, MicOff, Users } from 'lucide-react'
+import { Headphones, LogOut, Mic, MicOff, Users, Video, VideoOff } from 'lucide-react'
 
 function initialsFor(name = '') {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'U'
@@ -15,10 +15,12 @@ export default function VoiceRoom({ roomId, room, user, onLeave }) {
   const [status, setStatus] = useState('Requesting microphone access…')
   const [error, setError] = useState('')
   const [muted, setMuted] = useState(false)
+  const [cameraOff, setCameraOff] = useState(false)
   const [participants, setParticipants] = useState([])
   const [remoteStreams, setRemoteStreams] = useState([])
   const [elapsed, setElapsed] = useState(0)
   const localStreamRef = useRef(null)
+  const localVideoRef = useRef(null)
   const startedAtRef = useRef(null)
 
   useEffect(() => {
@@ -67,7 +69,7 @@ export default function VoiceRoom({ roomId, room, user, onLeave }) {
       const connection = new RTCPeerConnection({
         iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
       })
-      localStream.getAudioTracks().forEach(track => connection.addTrack(track, localStream))
+      localStream.getTracks().forEach(track => connection.addTrack(track, localStream))
       connection.onicecandidate = event => {
         if (!event.candidate) return
         void sendSignal({
@@ -172,14 +174,15 @@ export default function VoiceRoom({ roomId, room, user, onLeave }) {
       }
 
       localStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true },
-        video: false,
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
       })
       if (disposed) {
         localStream.getTracks().forEach(track => track.stop())
         return
       }
       localStreamRef.current = localStream
+      if (localVideoRef.current) localVideoRef.current.srcObject = localStream
 
       channel = supabase.channel(`voice:${roomId}`, {
         config: {
@@ -256,31 +259,43 @@ export default function VoiceRoom({ roomId, room, user, onLeave }) {
     setMuted(nextMuted)
   }
 
+  const toggleCamera = () => {
+    const nextCameraOff = !cameraOff
+    localStreamRef.current?.getVideoTracks().forEach(track => { track.enabled = !nextCameraOff })
+    setCameraOff(nextCameraOff)
+  }
+
   return <div className="call-modal-content voice-room-content">
     <div className="call-topline">
       <span className="call-live-indicator"><i /> {status}</span>
       <span className="call-encrypted"><Headphones size={13} /> Peer-to-peer voice</span>
     </div>
     <h2>{room}</h2>
-    <p>Allow microphone access to talk with people in this room.</p>
+    <p>Allow camera and microphone access to join this live room.</p>
     {error && <p className="auth-error auth-form-error" role="alert">{error}</p>}
-    <div className="voice-participants">
-      <div className="voice-participant">
-        <span className="avatar avatar-lilac avatar-lg">{user.initials || initialsFor(user.name)}</span>
-        <span>{user.name || 'You'} (you){muted && <small>Muted</small>}</span>
+    <div className="voice-participants call-grid">
+      <div className={`call-person ${cameraOff ? 'camera-off' : ''}`}>
+        {cameraOff
+          ? <span className="avatar avatar-lilac avatar-lg">{user.initials || initialsFor(user.name)}</span>
+          : <video className="camera-preview" ref={localVideoRef} autoPlay playsInline muted />}
+        <span>{user.name || 'You'} (you){muted && <small> · Muted</small>}</span>
       </div>
-      {participants.map(participant => <div className="voice-participant" key={participant.user_id}>
-        <span className="avatar avatar-peach avatar-lg">{participant.initials || initialsFor(participant.name)}</span>
-        <span>{participant.name || 'UniCore member'}</span>
-      </div>)}
-      {remoteStreams.map(({ peerId, stream }) => <audio
-        key={peerId}
-        autoPlay
-        playsInline
-        ref={element => {
-          if (element && element.srcObject !== stream) element.srcObject = stream
-        }}
-      />)}
+      {participants.map(participant => {
+        const remote = remoteStreams.find(item => item.peerId === participant.user_id)
+        return <div className="call-person" key={participant.user_id}>
+          {remote?.stream
+            ? <video
+                className="camera-preview"
+                autoPlay
+                playsInline
+                ref={element => {
+                  if (element && element.srcObject !== remote.stream) element.srcObject = remote.stream
+                }}
+              />
+            : <span className="avatar avatar-peach avatar-lg">{participant.initials || initialsFor(participant.name)}</span>}
+          <span>{participant.name || 'UniCore member'}</span>
+        </div>
+      })}
       {participants.length === 0 && <p className="voice-empty-state"><Users size={15} /> You’re the first one here. Others can join from Community.</p>}
     </div>
     <div className="call-controls">
@@ -288,6 +303,10 @@ export default function VoiceRoom({ roomId, room, user, onLeave }) {
       <button className={`call-control ${muted ? 'control-off' : ''}`} onClick={toggleMicrophone} disabled={!localStreamRef.current} title={muted ? 'Unmute microphone' : 'Mute microphone'}>
         {muted ? <MicOff size={18} /> : <Mic size={18} />}
         <small>{muted ? 'Unmute' : 'Mute'}</small>
+      </button>
+      <button className={`call-control ${cameraOff ? 'control-off' : ''}`} onClick={toggleCamera} disabled={!localStreamRef.current} title={cameraOff ? 'Turn on camera' : 'Turn off camera'}>
+        {cameraOff ? <VideoOff size={18} /> : <Video size={18} />}
+        <small>Camera</small>
       </button>
       <button className="leave-call" onClick={onLeave}><LogOut size={17} /><small>Leave</small></button>
       <span className="call-participants"><Users size={15} /> {participants.length + 1}</span>
