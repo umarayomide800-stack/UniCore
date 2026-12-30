@@ -54,6 +54,18 @@ function AuthInput({ icon: Icon, className = '', ...props }) {
   return <span className={`auth-input-wrap ${className}`}>{Icon && <Icon size={16} />}<input {...props} /></span>
 }
 
+function friendlyAuthError(error) {
+  const message = error instanceof Error ? error.message : String(error || '')
+  const normalized = message.toLowerCase()
+  if (normalized.includes('email not confirmed')) return 'Confirm your email using the link sent to your inbox before signing in.'
+  if (normalized.includes('invalid login credentials')) return 'The email or password is incorrect.'
+  if (normalized.includes('user already registered') || normalized.includes('already been registered')) return 'This email is already registered. Sign in or use “Forgot password?” to recover it.'
+  if (normalized.includes('email address') && normalized.includes('invalid')) return 'Enter a valid email address.'
+  if (normalized.includes('ensure_my_profile') || normalized.includes('schema cache')) return 'Account creation is waiting for the UniCore database migration to be applied.'
+  if (normalized.includes('password')) return 'Your password could not be accepted. Use at least 8 characters.'
+  return message || 'Could not complete authentication. Please try again.'
+}
+
 function PasswordInput({ label, value, onChange, error, showStrength = false }) {
   const [visible, setVisible] = useState(false)
   const strength = useMemo(() => {
@@ -180,7 +192,7 @@ export default function AuthPage({ initialMode = 'Sign in', onClose, onAuthentic
       const profile = await loadProfile(data.user.id)
       onAuthenticated?.(profileToAccount(profile))
     } catch (error) {
-      setErrors({ login: error instanceof Error ? error.message : 'Could not sign in. Please try again.' })
+      setErrors({ login: friendlyAuthError(error) })
     } finally {
       setAuthBusy(false)
     }
@@ -241,7 +253,7 @@ export default function AuthPage({ initialMode = 'Sign in', onClose, onAuthentic
       setAttempted(false)
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (error) {
-      setErrors({ signup: error instanceof Error ? error.message : 'Could not create your account. Please try again.' })
+      setErrors({ signup: friendlyAuthError(error) })
     } finally {
       setAuthBusy(false)
     }

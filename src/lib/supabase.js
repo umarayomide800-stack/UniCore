@@ -17,11 +17,26 @@ export function getSupabaseClient() {
 }
 
 export async function loadProfile(userId) {
-  const { data, error } = await getSupabaseClient()
+  const supabase = getSupabaseClient()
+  const { data, error } = await supabase
     .from('profiles')
     .select('id, first_name, surname, email, phone, role, requested_role, status, matric, faculty, department, level, title, staff_id')
     .eq('id', userId)
     .single()
+
+  if (error?.code === 'PGRST116') {
+    const { error: ensureError } = await supabase.rpc('ensure_my_profile')
+    if (ensureError) throw ensureError
+
+    const retry = await supabase
+      .from('profiles')
+      .select('id, first_name, surname, email, phone, role, requested_role, status, matric, faculty, department, level, title, staff_id')
+      .eq('id', userId)
+      .single()
+
+    if (retry.error) throw retry.error
+    return retry.data
+  }
 
   if (error) throw error
   return data
